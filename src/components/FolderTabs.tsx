@@ -1,9 +1,10 @@
 import { Link, useLocation } from "react-router-dom";
 import Avatar from "./Avatar";
 import {
+  accessibleName,
   getCurrentPage,
+  initialsOf,
   NAV_ITEMS,
-  PLACEHOLDER_USER,
   type NavItem,
 } from "./navigation";
 
@@ -23,14 +24,22 @@ const INACTIVE_STYLE = {
   boxShadow: "var(--shadow-tab-inactive)",
 };
 
-function TabContent({ item, title }: { item: NavItem; title: string }) {
+function TabContent({
+  item,
+  title,
+  userName,
+}: {
+  item: NavItem;
+  title: string;
+  userName: string;
+}) {
   const Icon = item.icon;
   return (
     <>
       {Icon ? (
         <Icon size={16} aria-hidden="true" />
       ) : (
-        <Avatar initials={PLACEHOLDER_USER.initials} />
+        <Avatar initials={initialsOf(userName)} />
       )}
       <span>{title}</span>
     </>
@@ -41,7 +50,7 @@ function TabContent({ item, title }: { item: NavItem; title: string }) {
  * The folder tabs joined to the top of the page panel: every section from
  * 768px up, and only the current page's title on phones.
  */
-export default function FolderTabs() {
+export default function FolderTabs({ userName }: { userName: string }) {
   const { pathname } = useLocation();
   const page = getCurrentPage(pathname);
 
@@ -57,11 +66,11 @@ export default function FolderTabs() {
               key={item.to}
               to={item.to}
               aria-current={isActive ? page.current : undefined}
-              aria-label={item.accessibleName}
+              aria-label={accessibleName(item, userName)}
               className={`nav-focus ${TAB} px-3 lg:px-8 ${padding}`}
               style={isActive ? ACTIVE_STYLE : INACTIVE_STYLE}
             >
-              <TabContent item={item} title={item.label} />
+              <TabContent item={item} title={item.label} userName={userName} />
             </Link>
           );
         })}
@@ -73,7 +82,11 @@ export default function FolderTabs() {
             className={`${TAB} px-8 ${page.section.icon ? "py-4" : "py-3.5"}`}
             style={ACTIVE_STYLE}
           >
-            <TabContent item={page.section} title={page.title} />
+            <TabContent
+              item={page.section}
+              title={page.title}
+              userName={userName}
+            />
           </p>
         </div>
       )}

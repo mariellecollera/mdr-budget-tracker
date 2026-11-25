@@ -1,9 +1,14 @@
 import { Link, useLocation } from "react-router-dom";
 import Avatar from "./Avatar";
-import { getCurrentPage, NAV_ITEMS, PLACEHOLDER_USER } from "./navigation";
+import {
+  accessibleName,
+  getCurrentPage,
+  initialsOf,
+  NAV_ITEMS,
+} from "./navigation";
 
 /** The fixed navigation bar shown on phones (below 768px). */
-export default function BottomNav() {
+export default function BottomNav({ userName }: { userName: string }) {
   const { pathname } = useLocation();
   const page = getCurrentPage(pathname);
 
@@ -21,7 +26,7 @@ export default function BottomNav() {
             key={item.to}
             to={item.to}
             aria-current={isActive ? page.current : undefined}
-            aria-label={item.accessibleName}
+            aria-label={accessibleName(item, userName)}
             className="nav-focus flex min-w-0 flex-1 flex-col items-center gap-1 rounded-lg"
             style={{
               color: isActive
@@ -33,7 +38,7 @@ export default function BottomNav() {
               {Icon ? (
                 <Icon size={20} aria-hidden="true" />
               ) : (
-                <Avatar initials={PLACEHOLDER_USER.initials} />
+                <Avatar initials={initialsOf(userName)} />
               )}
             </span>
             <span className="text-[10px] tracking-[0.6px] uppercase">

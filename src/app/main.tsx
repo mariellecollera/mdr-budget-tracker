@@ -6,19 +6,19 @@ import App from "./App";
 import { QueryProvider } from "./QueryProvider";
 import { ThemeProvider } from "../context/ThemeProvider";
 import { ToastProvider } from "../context/ToastProvider";
-import { TransactionsProvider } from "../context/TransactionsProvider";
+import { AuthProvider } from "../features/auth/AuthProvider";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryProvider>
       <BrowserRouter>
-        <ThemeProvider>
-          <ToastProvider>
-            <TransactionsProvider>
+        <AuthProvider>
+          <ThemeProvider>
+            <ToastProvider>
               <App />
-            </TransactionsProvider>
-          </ToastProvider>
-        </ThemeProvider>
+            </ToastProvider>
+          </ThemeProvider>
+        </AuthProvider>
       </BrowserRouter>
     </QueryProvider>
   </StrictMode>,

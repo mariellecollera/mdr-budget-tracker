@@ -2,9 +2,6 @@ import { ArrowLeftRight, ChartLine, LayoutDashboard, Receipt } from "lucide-reac
 import type { LucideIcon } from "lucide-react";
 import { matchPath } from "react-router-dom";
 
-/** Stand-in until auth provides the signed-in user. */
-export const PLACEHOLDER_USER = { initials: "MS", name: "Mark S." };
-
 export interface NavItem {
   to: string;
   /** Folder tab label, also used as the page title on phones. */
@@ -13,8 +10,6 @@ export interface NavItem {
   shortLabel: string;
   /** Omitted for the Account item, which shows the user's avatar instead. */
   icon?: LucideIcon;
-  /** Overrides the visible label as the link's accessible name. */
-  accessibleName?: string;
 }
 
 const DASHBOARD: NavItem = {
@@ -45,10 +40,27 @@ const ACCOUNT: NavItem = {
   to: "/account",
   label: "Account",
   shortLabel: "Account",
-  accessibleName: `Account, signed in as ${PLACEHOLDER_USER.name}`,
 };
 
 export const NAV_ITEMS = [DASHBOARD, TRANSACTIONS, BILLS, SUMMARY, ACCOUNT];
+
+/**
+ * Overrides a link's visible label as its accessible name: the Account link
+ * also says who is signed in.
+ */
+export function accessibleName(
+  item: NavItem,
+  userName: string,
+): string | undefined {
+  return item === ACCOUNT ? `Account, signed in as ${userName}` : undefined;
+}
+
+/** Up to two letters for the avatar: the first and last word's initials. */
+export function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/);
+  const last = words.length > 1 ? words[words.length - 1][0] : "";
+  return `${words[0]?.[0] ?? ""}${last}`.toUpperCase();
+}
 
 /** Routes without their own tab, and the tab they belong under. */
 const SUB_PAGES = [

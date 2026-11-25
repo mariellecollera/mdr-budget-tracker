@@ -5,9 +5,9 @@ import Button from "../../components/Button";
 import Modal from "../../components/Modal";
 import TypeToggle from "../../components/TypeToggle";
 import { FieldLabel, TextInput, SelectInput } from "../../components/FormField";
-import { useTransactions } from "../../context/TransactionsContext";
 import { useClickOutside } from "../../hooks/useClickOutside";
 import { categoriesFor } from "../../lib/categories";
+import { saveErrorMessage } from "../../lib/errorMessage";
 import { todayISO } from "../../lib/format";
 import {
   DEFAULT_PAYMENT_METHOD,
@@ -16,11 +16,15 @@ import {
 import { useToast } from "../../context/ToastContext";
 import { TYPES } from "../../lib/typetoggle";
 import type { Category, PaymentMethod } from "../../types";
+import { useSession } from "../auth/useSession";
 import {
+  MAX_NAME_LENGTH,
+  parseForm,
   withType,
   type TransactionForm,
   type TransactionFormErrors,
 } from "./form";
+import { useAddTransaction } from "./hooks";
 
 const EMPTY_FORM: TransactionForm = {
   name: "",
@@ -32,7 +36,8 @@ const EMPTY_FORM: TransactionForm = {
 };
 
 export default function AddTransaction() {
-  const { addTransaction } = useTransactions();
+  const { mutate: addTransaction, isPending } = useAddTransaction();
+  const { isDemo } = useSession();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [form, setForm] = useState<TransactionForm>(EMPTY_FORM);
@@ -47,33 +52,20 @@ export default function AddTransaction() {
     setForm((prev) => ({ ...prev, [field]: value }));
   }
 
-  function validate() {
-    const nextErrors: TransactionFormErrors = {};
-    if (!form.name.trim()) nextErrors.name = "Name is required.";
-    if (!form.date) nextErrors.date = "Date is required.";
-    if (!form.category) nextErrors.category = "Category is required.";
-    const amountNumber = Number(form.amount);
-    if (!form.amount || Number.isNaN(amountNumber) || amountNumber <= 0) {
-      nextErrors.amount = "Enter an amount greater than 0.";
-    }
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
-  }
-
   function handleSubmit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!validate() || form.category === "") return;
+    if (isPending) return;
+    const { input, errors: found } = parseForm(form);
+    setErrors(found ?? {});
+    if (!input) return;
 
-    addTransaction({
-      name: form.name.trim(),
-      date: form.date,
-      type: form.type,
-      category: form.category,
-      amount: Number(form.amount),
-      paymentMethod: form.paymentMethod,
+    addTransaction(input, {
+      onSuccess: () => {
+        showToast("Transaction added successfully!");
+        navigate("/");
+      },
+      onError: (error) => showToast(saveErrorMessage(error, isDemo)),
     });
-    showToast("Transaction added successfully!");
-    navigate("/");
   }
 
   function handleDiscard() {
@@ -116,6 +108,7 @@ export default function AddTransaction() {
             value={form.name}
             onChange={(v) => setField("name", v)}
             placeholder="e.g. Grocery Run"
+            maxLength={MAX_NAME_LENGTH}
             error={errors.name}
           />
         </div>
@@ -186,8 +179,8 @@ export default function AddTransaction() {
           </div>
 
           <div className="flex gap-3 self-end sm:self-auto">
-            <Button type="submit" variant="primary">
-              Save
+            <Button type="submit" variant="primary" disabled={isPending}>
+              {isPending ? "Saving…" : "Save"}
             </Button>
             <Button type="button" variant="secondary" onClick={handleDiscard}>
               Discard

@@ -1,55 +1,68 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ThemeProvider } from "../../context/ThemeProvider";
-import { TransactionsProvider } from "../../context/TransactionsProvider";
-import type { Transaction } from "../../types";
+import { renderApp } from "../../test/renderApp";
+import { fakeAuth, fakeSession } from "../../test/fakeAuth";
+import { mockSupabase, ok } from "../../test/supabaseMock";
 import Summary from "./Summary";
 
-const expense = {
-  category: "Food",
-  type: "Expense",
-  paymentMethod: "cash",
-} as const;
+const supabase = vi.hoisted(() => ({ client: null as unknown }));
 
-const transactions: Transaction[] = [
-  { ...expense, id: "1", name: "Today", date: "2026-11-25", amount: 100 },
-  { ...expense, id: "2", name: "Monday", date: "2026-11-23", amount: 40 },
-  {
-    id: "3",
-    name: "Pay",
-    date: "2026-11-25",
-    type: "Income",
-    category: "Allowance",
-    paymentMethod: "cash",
-    amount: 500,
-  },
-  { ...expense, id: "4", name: "Earlier", date: "2026-10-31", amount: 999 },
+vi.mock("../../lib/supabase", () => ({
+  getSupabase: () => supabase.client,
+}));
+
+const transactions = [
+  { date: "2026-11-25", type: "expense", amount: 100 },
+  { date: "2026-11-23", type: "expense", amount: 40 },
+  { date: "2026-11-25", type: "income", amount: 500 },
+  { date: "2026-10-31", type: "expense", amount: 999 },
 ];
+
+/** Adds up the rows in a period, as get_period_summary does. */
+function summarize({ start, end }: { start: string; end: string }) {
+  const rows = transactions.filter((t) => t.date >= start && t.date <= end);
+  const total = (type: string) =>
+    rows
+      .filter((t) => t.type === type)
+      .reduce((sum, t) => sum + t.amount, 0);
+  const expenses = total("expense");
+  return {
+    income: total("income"),
+    expenses,
+    transaction_count: rows.length,
+    by_category: expenses
+      ? [{ name: "Food", type: "expense", total: expenses }]
+      : [],
+  };
+}
 
 /** The text of the value box that follows a stat label. */
 function stat(label: string) {
   return screen.getByText(label).nextElementSibling?.textContent;
 }
 
-function click(name: string) {
+/** Waits for a period's totals to load. */
+async function loaded() {
+  await screen.findByText("Total Expenses");
+}
+
+async function click(name: string) {
   fireEvent.click(screen.getByRole("button", { name }));
+  await waitFor(() =>
+    expect(screen.queryByRole("status", { name: "Loading" })).toBeNull(),
+  );
 }
 
 describe("Summary", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 25, 12));
-    window.localStorage.setItem(
-      "lumon-transactions",
-      JSON.stringify(transactions),
+    const database = mockSupabase(({ calls }) =>
+      ok(summarize(calls[0][1] as { start: string; end: string })),
     );
-    render(
-      <ThemeProvider>
-        <TransactionsProvider>
-          <Summary />
-        </TransactionsProvider>
-      </ThemeProvider>,
-    );
+    supabase.client = { ...database.client, ...fakeAuth(fakeSession()) };
+    renderApp(<Summary />, "/summary");
+    await loaded();
   });
 
   afterEach(() => {
@@ -63,23 +76,23 @@ describe("Summary", () => {
     expect(stat("Net Flow")).toBe("₱400.00");
   });
 
-  it("includes the rest of the week in the weekly view", () => {
-    click("Weekly");
+  it("includes the rest of the week in the weekly view", async () => {
+    await click("Weekly");
 
     expect(stat("Total Expenses")).toBe("₱140.00");
     expect(stat("Total Transactions")).toBe("3");
   });
 
-  it("shows last month after stepping back in the monthly view", () => {
-    click("Monthly");
-    click("Previous period");
+  it("shows last month after stepping back in the monthly view", async () => {
+    await click("Monthly");
+    await click("Previous period");
 
     expect(stat("Total Expenses")).toBe("₱999.00");
     expect(stat("Total Transactions")).toBe("1");
   });
 
-  it("shows an empty state for a period with no transactions", () => {
-    click("Next period");
+  it("shows an empty state for a period with no transactions", async () => {
+    await click("Next period");
 
     expect(
       screen.getByText("No transactions logged in this period."),
