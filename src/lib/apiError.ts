@@ -14,12 +14,14 @@ export class ApiError extends Error {
 }
 
 /** Returns the data of a Supabase response, or throws its error. */
-export function unwrap<T>(response: {
-  data: T | null;
-  error: { message: string; code: string } | null;
-  status: number;
-}): NonNullable<T> {
+export function unwrap<
+  Response extends {
+    data: unknown;
+    error: { message: string; code: string } | null;
+    status: number;
+  },
+>(response: Response): NonNullable<Response["data"]> {
   const { data, error, status } = response;
   if (error) throw new ApiError(error.message, status, error.code);
-  return data as NonNullable<T>;
+  return data as NonNullable<Response["data"]>;
 }
