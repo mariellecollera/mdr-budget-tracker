@@ -1,13 +1,17 @@
 import {
+  keepPreviousData,
   queryOptions,
   useInfiniteQuery,
   useMutation,
+  useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import type { TransactionInput } from "../../types";
+import { summaryKeys } from "../summary/hooks";
 import {
   createTransaction,
   deleteTransaction,
+  getTransaction,
   listCategories,
   listTransactions,
   PAGE_SIZE,
@@ -18,6 +22,7 @@ import {
 export const transactionKeys = {
   all: ["transactions"] as const,
   list: (filters: TransactionFilters) => ["transactions", filters] as const,
+  detail: (id: string) => ["transactions", "detail", id] as const,
 };
 
 /** Default categories rarely change, so they are fetched once. */
@@ -40,14 +45,27 @@ export function useTransactionsQuery(filters: TransactionFilters = {}) {
     getNextPageParam: (lastPage, _pages, lastPageParam) =>
       lastPage.length === PAGE_SIZE ? lastPageParam + 1 : undefined,
     select: (data) => data.pages.flat(),
+    // Keeps the old list on screen while a new filter loads.
+    placeholderData: keepPreviousData,
   });
 }
 
-/** Refetches every transaction list once a change settles, saved or not. */
+/** One transaction; `data` is `null` when it no longer exists. */
+export function useTransactionQuery(id: string) {
+  return useQuery({
+    queryKey: transactionKeys.detail(id),
+    queryFn: () => getTransaction(id),
+  });
+}
+
+/** Refetches transactions and totals once a change settles, saved or not. */
 function useInvalidateTransactions() {
   const queryClient = useQueryClient();
   return () =>
-    queryClient.invalidateQueries({ queryKey: transactionKeys.all });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: transactionKeys.all }),
+      queryClient.invalidateQueries({ queryKey: summaryKeys.all }),
+    ]);
 }
 
 export function useAddTransaction() {

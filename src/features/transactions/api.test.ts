@@ -133,7 +133,7 @@ describe("listTransactions", () => {
     await listTransactions({
       search: " lunch ",
       type: "Income",
-      categoryId: "other-income",
+      categoryIds: ["other-income"],
       paymentMethod: "bdo",
       from: "2026-11-01",
       to: "2026-11-30",
@@ -143,7 +143,7 @@ describe("listTransactions", () => {
       expect.arrayContaining([
         ["ilike", "name", "%lunch%"],
         ["eq", "type", "income"],
-        ["eq", "category_id", "other-income"],
+        ["in", "category_id", ["other-income"]],
         ["eq", "payment_method", "bdo"],
         ["gte", "occurred_on", "2026-11-01"],
         ["lte", "occurred_on", "2026-11-30"],

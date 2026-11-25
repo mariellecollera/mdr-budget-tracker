@@ -5,7 +5,10 @@ export interface MockResponse {
   status: number;
 }
 
-/** One request: its table and the builder calls made on it, in order. */
+/**
+ * One request: its table and the builder calls made on it, in order. A
+ * database function's table is "rpc:" and its name, with one "rpc" call.
+ */
 export interface MockRequest {
   table: string;
   calls: [method: string, ...args: unknown[]][];
@@ -31,6 +34,14 @@ export function mockSupabase(respond: (request: MockRequest) => MockResponse) {
   const requests: MockRequest[] = [];
 
   const client = {
+    rpc(name: string, args: unknown) {
+      const request: MockRequest = {
+        table: `rpc:${name}`,
+        calls: [["rpc", args]],
+      };
+      requests.push(request);
+      return Promise.resolve(respond(request));
+    },
     from(table: string) {
       const request: MockRequest = { table, calls: [] };
       requests.push(request);
