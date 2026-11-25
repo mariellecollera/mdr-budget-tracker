@@ -1,6 +1,6 @@
 # Supabase
 
-The database schema, security rules and default categories for MDR.
+The database schema, security rules, default categories and demo data for MDR.
 
 ## Set up a project
 
@@ -51,6 +51,74 @@ once per type).
 ```sql
 select type, name, color from public.categories order by type, sort_order;
 ```
+
+## Sign-in settings
+
+All of these are in the project's dashboard.
+
+1. **Authentication → Sign In / Providers → Email:** keep **Confirm email** on
+   and set the minimum password length to 8. Leaked password protection needs a
+   paid plan.
+2. **Authentication → URL Configuration:** set **Site URL** to the deployed
+   address, and add these **Redirect URLs**:
+   - `http://localhost:5173/**`
+   - `https://<your-vercel-domain>/**`
+3. Supabase's built-in email sender is for testing: it allows only a few emails
+   an hour and only to members of your organization. Set up your own SMTP server
+   under **Authentication → Emails** before other people sign up.
+
+### Google
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/), create a
+   project, then set up the **OAuth consent screen** (External, with the
+   `email`, `profile` and `openid` scopes). Publish it, or add yourself as a
+   test user.
+2. Under **Credentials**, create an **OAuth client ID** of type **Web
+   application**. Add `http://localhost:5173` and the deployed address as
+   **Authorized JavaScript origins**. As the **Authorized redirect URI**, paste
+   the callback URL shown in Supabase under **Authentication → Sign In /
+   Providers → Google**.
+3. Paste the client ID and client secret into that same Supabase page and turn
+   Google on. The secret goes nowhere else.
+
+An account created with email and later used with Google on the same address
+becomes one account: Supabase links them once the email is confirmed.
+
+## Demo account
+
+"Try the demo" signs everyone into one shared account that can't change
+anything (migration `0010`).
+
+1. Apply the migrations, including `0010`.
+2. Under **Authentication → Users → Add user**, create `demo@mdr.example` with
+   a new password used nowhere else, and select **Auto Confirm User**.
+3. Run `supabase/demo.sql` in the **SQL Editor**. It marks the account as the
+   demo and adds sample transactions and bills. Run it again whenever the dates
+   look old. For another address, change `demo_email` at the top.
+4. Set `VITE_DEMO_EMAIL` and `VITE_DEMO_PASSWORD` in `.env.local` and in
+   Vercel. Anyone can read these in the built app, which is why the account is
+   read-only.
+
+Keep two sign-in features off, because the database rules can't cover them:
+**manual identity linking** (under **Authentication → Sign In / Providers**) and
+**TOTP enrollment** (under **Authentication → Multi-Factor**). The app uses
+neither, and a visitor could use them to add their own sign-in to the demo.
+
+The database also refuses changes to the demo's password, email and metadata.
+To change them yourself, remove the mark, make the change, then run `demo.sql`
+again:
+
+```sql
+update auth.users
+set raw_app_meta_data = raw_app_meta_data - 'demo'
+where email = 'demo@mdr.example';
+```
+
+## Deploy
+
+In Vercel, under **Settings → Environment Variables**, add `VITE_SUPABASE_URL`,
+`VITE_SUPABASE_ANON_KEY` (the publishable key), `VITE_DEMO_EMAIL` and
+`VITE_DEMO_PASSWORD`, then redeploy.
 
 ## Database types
 
