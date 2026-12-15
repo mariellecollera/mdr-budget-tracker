@@ -120,6 +120,23 @@ In Vercel, under **Settings → Environment Variables**, add `VITE_SUPABASE_URL`
 `VITE_SUPABASE_ANON_KEY` (the publishable key), `VITE_DEMO_EMAIL` and
 `VITE_DEMO_PASSWORD`, then redeploy.
 
+## Mock mode
+
+To try the app without a database:
+
+```powershell
+npm run dev:mock
+```
+
+It starts a fake backend (`scripts/mock-supabase.mjs`) and the app together.
+`.env.mock` points the app at it, over whatever `.env.local` says, and holds
+only made-up values. `npm run dev` still uses your real project.
+
+Sign in with any email and password; `wrong-password` fails, and "Try the demo"
+behaves as the read-only demo. It sends no email, has no Google sign-in, forgets
+changes when it stops, and doesn't run the database's rules. Extend it when the
+app starts using something new, such as bills.
+
 ## Database types
 
 `src/types/database.ts` is hand-written to match the migrations. After linking

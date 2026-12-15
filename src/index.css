@@ -249,6 +249,18 @@ body {
   outline: none;
 }
 
+/* Browsers paint a pale background on filled-in values and ignore
+   `background-color`, so cover it with an inset shadow in the field's color. */
+input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 100px var(--color-bg-card) inset;
+  -webkit-text-fill-color: var(--color-text-primary);
+  caret-color: var(--color-text-primary);
+}
+
+.field-box input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 100px var(--color-bg-field) inset;
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;

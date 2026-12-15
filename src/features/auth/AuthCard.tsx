@@ -34,7 +34,7 @@ export default function AuthCard({
           boxShadow: "var(--shadow-panel)",
         }}
       >
-        <div className="flex flex-col items-center gap-6 px-9 pt-5 pb-6">
+        <div className="flex flex-col items-center gap-6 px-9 pt-5 pb-2">
           <div
             aria-hidden="true"
             className="h-[30px] w-[140px] rounded-[32px]"
@@ -48,7 +48,7 @@ export default function AuthCard({
           <span
             role="img"
             aria-label="MDR"
-            className="h-[44.267px] w-[200px]"
+            className="h-[26.56px] w-[120px]"
             style={{
               backgroundColor: "var(--color-logo)",
               mask: wordmarkMask,
