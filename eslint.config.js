@@ -41,6 +41,12 @@ export default [
       ...reactRules,
     },
   },
+  // Local development scripts run in Node, not the browser.
+  {
+    files: ["scripts/**/*.mjs"],
+    languageOptions: { globals: globals.node },
+    rules: js.configs.recommended.rules,
+  },
   // TypeScript files
   ...tseslint.configs.recommended.map((config) => ({
     ...config,
