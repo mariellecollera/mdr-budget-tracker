@@ -109,7 +109,7 @@ export default function SignupPage() {
       </form>
 
       <AuthSwitch
-        prompt="Already have a badge?"
+        prompt="Already have an account?"
         label="Log in"
         to="/login"
         state={state}
