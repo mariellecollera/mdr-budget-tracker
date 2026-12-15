@@ -7,6 +7,7 @@ import { QueryProvider } from "./QueryProvider";
 import { ThemeProvider } from "../context/ThemeProvider";
 import { ToastProvider } from "../context/ToastProvider";
 import { AuthProvider } from "../features/auth/AuthProvider";
+import { DemoPromptProvider } from "../features/auth/DemoPromptProvider";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -15,7 +16,9 @@ createRoot(document.getElementById("root")!).render(
         <AuthProvider>
           <ThemeProvider>
             <ToastProvider>
-              <App />
+              <DemoPromptProvider>
+                <App />
+              </DemoPromptProvider>
             </ToastProvider>
           </ThemeProvider>
         </AuthProvider>
