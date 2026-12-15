@@ -20,22 +20,24 @@ export default function DemoBanner() {
   }
 
   return (
+    // Sticks to the top, below toasts and dialogs. The negative margin cancels
+    // the page's desktop padding, so the bar reaches the top and both edges.
     <aside
       aria-label="Demo account"
-      className="mx-auto mb-4 flex max-w-[976px] flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl px-4 py-2 text-center text-sm md:mt-4"
+      className="sticky top-0 z-30 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-center text-sm md:-mx-5 md:-mt-5 md:mb-3"
       style={{
         backgroundColor: "var(--color-bg-input)",
-        border: "1px solid var(--color-border-input)",
+        borderBottom: "1px solid var(--color-border-input)",
         color: "var(--color-text-primary)",
       }}
     >
-      <span>Demo account — read-only.</span>
+      <span>This is a demo account.</span>
       <button
         type="button"
         onClick={handleSignUp}
         className="font-bold underline hover:opacity-70"
       >
-        Sign up to save your own data
+        Sign up to save your data
       </button>
     </aside>
   );
