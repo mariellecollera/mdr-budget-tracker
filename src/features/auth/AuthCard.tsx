@@ -48,7 +48,7 @@ export default function AuthCard({
           <span
             role="img"
             aria-label="MDR"
-            className="h-[44.267px] w-[200px]"
+            className="h-[35.414px] w-[160px]"
             style={{
               backgroundColor: "var(--color-logo)",
               mask: wordmarkMask,
