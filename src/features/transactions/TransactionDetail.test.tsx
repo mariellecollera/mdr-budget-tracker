@@ -131,22 +131,28 @@ describe("TransactionDetail", () => {
     expect(writes()).toEqual([]);
   });
 
-  it.each([
-    ["saving", () => fireEvent.click(button("Edit")), "Save"],
-    ["deleting", confirmDelete, null],
-  ])("explains that the demo is read-only when %s", async (_n, act, then) => {
+  const DEMO_DIALOG = "Log in or create an account";
+
+  it("asks the demo to log in or sign up as soon as Edit is clicked", async () => {
     renderDetail("a", { demo: true });
-    await findButton("Edit");
 
-    act();
-    if (then) fireEvent.click(button(then));
+    fireEvent.click(await findButton("Edit"));
 
-    expect(
-      await screen.findByText(
-        "The demo is read-only. Sign up to save your own data.",
-      ),
-    ).toBeTruthy();
-    expect(screen.queryByText("Dashboard screen")).toBeNull();
+    expect(screen.getByRole("dialog", { name: DEMO_DIALOG })).toBeTruthy();
+    // No edit form to fill in first.
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(writes()).toEqual([]);
+  });
+
+  it("asks the demo to log in or sign up as soon as Delete is clicked", async () => {
+    renderDetail("a", { demo: true });
+
+    fireEvent.click(await findButton("Delete"));
+
+    expect(screen.getByRole("dialog", { name: DEMO_DIALOG })).toBeTruthy();
+    // No confirmation dialog first.
+    expect(screen.queryByText("Delete this transaction?")).toBeNull();
+    expect(writes()).toEqual([]);
   });
 
   it("never shows the not found message while deleting", async () => {
