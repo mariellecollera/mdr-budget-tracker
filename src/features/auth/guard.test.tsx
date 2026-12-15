@@ -6,7 +6,7 @@ import { renderApp } from "../../test/renderApp";
 import LoginPage from "./LoginPage";
 import PublicOnly from "./PublicOnly";
 import RequireAuth from "./RequireAuth";
-import { destination } from "./redirect";
+import { destination, rememberedPath } from "./redirect";
 import { useSession } from "./useSession";
 
 const supabase = vi.hoisted(() => ({ client: null as unknown }));
@@ -81,6 +81,18 @@ describe("RequireAuth", () => {
 
     expect(await screen.findByText("Summary screen")).toBeTruthy();
     expect(location()).toBe("/summary?view=week");
+  });
+
+  it("leaves a failed link's error out of the page to return to", async () => {
+    const { location } = renderRoutes(
+      "/?error=access_denied&error_code=otp_expired&error_description=x",
+    );
+    await loginHeading();
+
+    logIn();
+
+    expect(await screen.findByText("Dashboard screen")).toBeTruthy();
+    expect(location()).toBe("/");
   });
 
   it("lets a signed-in user through", async () => {
@@ -165,5 +177,16 @@ describe("destination", () => {
     [{ from: "https://evil.example" }, "/"],
   ])("turns %j into %s", (state, path) => {
     expect(destination(state)).toBe(path);
+  });
+});
+
+describe("rememberedPath", () => {
+  it.each([
+    ["", "/summary"],
+    ["?view=week", "/summary?view=week"],
+    ["?code=abc", "/summary"],
+    ["?view=week&error=x&error_code=y", "/summary?view=week"],
+  ])("keeps the page from %j", (search, path) => {
+    expect(rememberedPath("/summary", search)).toBe(path);
   });
 });
