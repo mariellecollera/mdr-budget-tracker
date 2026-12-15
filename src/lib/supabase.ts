@@ -19,6 +19,9 @@ export function getSupabase(): SupabaseClient<Database> {
     );
   }
 
-  client = createClient<Database>(url, key);
+  client = createClient<Database>(url, key, {
+    // Email links and Google return a one-time code instead of the tokens.
+    auth: { flowType: "pkce" },
+  });
   return client;
 }

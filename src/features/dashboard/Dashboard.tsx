@@ -1,16 +1,23 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import Layout from "../../components/Layout";
-import Widget from "../../components/Widget";
-import TextLink from "../../components/TextLink";
-import { currencyColor, formatCurrency } from "../../lib/format";
-import SearchBar from "../../components/SearchBar";
-import Dropdown from "../../components/Dropdown";
-import Button from "../../components/Button";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import Button from "../../components/Button";
+import Dropdown from "../../components/Dropdown";
+import ErrorState from "../../components/ErrorState";
+import Layout from "../../components/Layout";
+import SearchBar from "../../components/SearchBar";
+import Skeleton from "../../components/Skeleton";
+import TextLink from "../../components/TextLink";
 import TransactionCard from "../../components/TransactionCard";
-import { useTransactions } from "../../context/TransactionsContext";
+import Widget from "../../components/Widget";
+import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { CATEGORY_NAMES } from "../../lib/categories";
+import { currencyColor, formatCurrency } from "../../lib/format";
+import type { TxnType } from "../../types";
+import { useSummaryQuery } from "../summary/hooks";
+import type { TransactionFilters } from "../transactions/api";
+import { categoriesQuery, useTransactionsQuery } from "../transactions/hooks";
 
 const TYPE_OPTIONS = [
   { value: "All", label: "All Types" },
@@ -23,60 +30,125 @@ const CATEGORY_OPTIONS = [
   ...CATEGORY_NAMES.map((c) => ({ value: c, label: c })),
 ];
 
+function Balance() {
+  const { data, isError, refetch } = useSummaryQuery();
+
+  if (isError) {
+    return (
+      <ErrorState message="Couldn't load your balance." onRetry={refetch} />
+    );
+  }
+  if (!data) return <Skeleton className="h-8" />;
+
+  const balance = data.income - data.expenses;
+  return (
+    <div className="flex flex-wrap text-2xl items-center justify-between gap-2">
+      <div
+        className="flex flex-wrap items-center font-bold gap-3"
+        style={{
+          fontFamily: "var(--font-display)",
+          color: currencyColor(balance),
+        }}
+      >
+        {formatCurrency(balance)}
+      </div>
+
+      <TextLink to="/summary">
+        View Summary
+        <ArrowRight size={16} aria-hidden="true" />
+      </TextLink>
+    </div>
+  );
+}
+
+function Message({ children }: { children: string }) {
+  return (
+    <p
+      className="mt-10 text-center text-sm"
+      style={{ color: "var(--color-text-secondary)" }}
+    >
+      {children}
+    </p>
+  );
+}
+
 export default function Dashboard() {
-  const { transactions } = useTransactions();
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("All");
   const [categoryFilter, setCategoryFilter] = useState("All");
+  const debouncedSearch = useDebouncedValue(search.trim());
 
-  // Derived totals recompute only when the underlying transaction list
-  // changes, not on every filter/search keystroke.
-  const { totalIncome, totalExpenses } = useMemo(() => {
-    let income = 0;
-    let expenses = 0;
-    for (const t of transactions) {
-      if (t.type === "Income") income += Number(t.amount) || 0;
-      else expenses += Number(t.amount) || 0;
+  // The dropdown lists names; the database filters by id.
+  const categories = useQuery(categoriesQuery);
+  const filters: TransactionFilters = {
+    search: debouncedSearch || undefined,
+    type: typeFilter === "All" ? undefined : (typeFilter as TxnType),
+    categoryIds:
+      categoryFilter === "All"
+        ? undefined
+        : (categories.data ?? [])
+            .filter((c) => c.name === categoryFilter)
+            .map((c) => c.id),
+  };
+  const transactions = useTransactionsQuery(filters);
+  const isFiltered = Boolean(
+    filters.search || filters.type || filters.categoryIds,
+  );
+
+  function renderList() {
+    if (transactions.isError && !transactions.data) {
+      return (
+        <ErrorState
+          message="Couldn't load your transactions."
+          onRetry={transactions.refetch}
+        />
+      );
     }
-    return { totalIncome: income, totalExpenses: expenses };
-  }, [transactions]);
-
-  const balance = totalIncome - totalExpenses;
-
-  // Filtering is recomputed only when its real inputs change (useMemo),
-  // and the resulting cards are memoized individually (TransactionCard),
-  // so typing in search doesn't force every card to re-render.
-  const filteredTransactions = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return transactions.filter((t) => {
-      const matchesSearch = !query || t.name.toLowerCase().includes(query);
-      const matchesType = typeFilter === "All" || t.type === typeFilter;
-      const matchesCategory =
-        categoryFilter === "All" || t.category === categoryFilter;
-      return matchesSearch && matchesType && matchesCategory;
-    });
-  }, [transactions, search, typeFilter, categoryFilter]);
+    if (!transactions.data) {
+      return (
+        <div className="mt-6 grid grid-cols-1 gap-4">
+          <Skeleton />
+          <Skeleton />
+          <Skeleton />
+        </div>
+      );
+    }
+    if (transactions.data.length === 0) {
+      return (
+        <Message>
+          {isFiltered
+            ? "No transactions match your filters yet."
+            : "No data to refine yet. Add your first transaction."}
+        </Message>
+      );
+    }
+    return (
+      <>
+        <div className="mt-6 grid grid-cols-1 gap-4">
+          {transactions.data.map((t) => (
+            <TransactionCard key={t.id} transaction={t} />
+          ))}
+        </div>
+        {transactions.hasNextPage && (
+          <div className="mt-6 flex justify-center">
+            <Button
+              variant="secondary"
+              disabled={transactions.isFetchingNextPage}
+              onClick={() => transactions.fetchNextPage()}
+            >
+              {transactions.isFetchingNextPage ? "Loading…" : "Load more"}
+            </Button>
+          </div>
+        )}
+      </>
+    );
+  }
 
   return (
     <Layout variant="panel">
       <div className="grid grid-cols-1 gap-4">
         <Widget title="Current Balance">
-          <div className="flex flex-wrap text-2xl items-center justify-between gap-2">
-            <div
-              className="flex flex-wrap items-center font-bold gap-3"
-              style={{
-                fontFamily: "var(--font-display)",
-                color: currencyColor(balance),
-              }}
-            >
-              {formatCurrency(balance)}
-            </div>
-
-            <TextLink to="/summary">
-              View Summary
-              <ArrowRight size={16} aria-hidden="true" />
-            </TextLink>
-          </div>
+          <Balance />
         </Widget>
       </div>
 
@@ -118,20 +190,7 @@ export default function Dashboard() {
         />
       </div>
 
-      {filteredTransactions.length === 0 ? (
-        <p
-          className="mt-10 text-center text-sm"
-          style={{ color: "var(--color-text-secondary)" }}
-        >
-          No transactions match your filters yet.
-        </p>
-      ) : (
-        <div className="mt-6 grid grid-cols-1 gap-4">
-          {filteredTransactions.map((t) => (
-            <TransactionCard key={t.id} transaction={t} />
-          ))}
-        </div>
-      )}
+      {renderList()}
     </Layout>
   );
 }

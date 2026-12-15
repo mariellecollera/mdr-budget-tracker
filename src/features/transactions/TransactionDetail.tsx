@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useRef, useState, type SyntheticEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import Layout from "../../components/Layout";
@@ -6,6 +6,8 @@ import TextLink from "../../components/TextLink";
 import Button from "../../components/Button";
 import Modal from "../../components/Modal";
 import Badge from "../../components/Badge";
+import ErrorState from "../../components/ErrorState";
+import Skeleton from "../../components/Skeleton";
 import {
   CATEGORY_BADGE_BACKGROUNDS,
   CATEGORY_COLORS,
@@ -13,8 +15,8 @@ import {
 } from "../../lib/categories";
 import TypeToggle from "../../components/TypeToggle";
 import { FieldLabel, TextInput, SelectInput } from "../../components/FormField";
-import { useTransactions } from "../../context/TransactionsContext";
 import { useClickOutside } from "../../hooks/useClickOutside";
+import { saveErrorMessage } from "../../lib/errorMessage";
 import { formatCurrency, formatDisplayDate } from "../../lib/format";
 import {
   PAYMENT_METHODS,
@@ -23,19 +25,30 @@ import {
 import { useToast } from "../../context/ToastContext";
 import { TYPES } from "../../lib/typetoggle";
 import type { Category, PaymentMethod } from "../../types";
+import { useSession } from "../auth/useSession";
 import {
+  MAX_NAME_LENGTH,
+  parseForm,
   withType,
   type TransactionForm,
   type TransactionFormErrors,
 } from "./form";
+import {
+  useDeleteTransaction,
+  useTransactionQuery,
+  useUpdateTransaction,
+} from "./hooks";
 
 export default function TransactionDetail() {
-  const { id } = useParams();
+  const { id = "" } = useParams();
   const navigate = useNavigate();
-  const { getTransaction, updateTransaction, deleteTransaction } =
-    useTransactions();
   const { showToast } = useToast();
-  const transaction = getTransaction(id);
+  const { isDemo } = useSession();
+  const { data: transaction, isError, refetch } = useTransactionQuery(id);
+  const { mutate: updateTransaction, isPending: isSaving } =
+    useUpdateTransaction();
+  const { mutate: deleteTransaction, isPending: isDeleting } =
+    useDeleteTransaction();
 
   const [isEditing, setIsEditing] = useState(false);
   const [form, setForm] = useState<TransactionForm | null>(null);
@@ -47,19 +60,6 @@ export default function TransactionDetail() {
   const [isDeleted, setIsDeleted] = useState(false);
   const editFormRef = useRef(null);
 
-  useEffect(() => {
-    if (transaction) {
-      setForm({
-        name: transaction.name,
-        date: transaction.date,
-        type: transaction.type,
-        category: transaction.category,
-        amount: String(transaction.amount),
-        paymentMethod: transaction.paymentMethod,
-      });
-    }
-  }, [transaction]);
-
   // While editing, show the discard-edits modal when the user clicks
   // outside the card. Paused while any modal is already open.
   useClickOutside(
@@ -70,6 +70,23 @@ export default function TransactionDetail() {
 
   if (!transaction) {
     if (isDeleted) return null;
+    if (isError) {
+      return (
+        <Layout variant="modal">
+          <ErrorState
+            message="Couldn't load this transaction."
+            onRetry={refetch}
+          />
+        </Layout>
+      );
+    }
+    if (transaction === undefined) {
+      return (
+        <Layout variant="modal">
+          <Skeleton className="h-64" />
+        </Layout>
+      );
+    }
     return (
       <Layout variant="modal">
         <p style={{ color: "var(--color-text-primary)" }}>
@@ -90,33 +107,37 @@ export default function TransactionDetail() {
     setForm((prev) => (prev ? { ...prev, [field]: value } : prev));
   }
 
-  function validate(currentForm: TransactionForm) {
-    const nextErrors: TransactionFormErrors = {};
-    if (!currentForm.name.trim()) nextErrors.name = "Name is required.";
-    if (!currentForm.date) nextErrors.date = "Date is required.";
-    if (!currentForm.category) nextErrors.category = "Category is required.";
-    const amountNumber = Number(currentForm.amount);
-    if (!currentForm.amount || Number.isNaN(amountNumber) || amountNumber <= 0) {
-      nextErrors.amount = "Enter an amount greater than 0.";
-    }
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
+  function startEditing() {
+    if (!transaction) return;
+    setForm({
+      name: transaction.name,
+      date: transaction.date,
+      type: transaction.type,
+      category: transaction.category,
+      amount: String(transaction.amount),
+      paymentMethod: transaction.paymentMethod,
+    });
+    setErrors({});
+    setIsEditing(true);
   }
 
   function handleSave(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!transaction || !form) return;
-    if (!validate(form) || form.category === "") return;
-    updateTransaction(transaction.id, {
-      name: form.name.trim(),
-      date: form.date,
-      type: form.type,
-      category: form.category,
-      amount: Number(form.amount),
-      paymentMethod: form.paymentMethod,
-    });
-    setIsEditing(false);
-    showToast("Transaction updated successfully!");
+    if (!transaction || !form || isSaving) return;
+    const { input, errors: found } = parseForm(form);
+    setErrors(found ?? {});
+    if (!input) return;
+
+    updateTransaction(
+      { id: transaction.id, input },
+      {
+        onSuccess: () => {
+          setIsEditing(false);
+          showToast("Transaction updated successfully!");
+        },
+        onError: (error) => showToast(saveErrorMessage(error, isDemo)),
+      },
+    );
   }
 
   function handleDelete() {
@@ -125,10 +146,18 @@ export default function TransactionDetail() {
 
   function confirmDelete() {
     if (!transaction) return;
+    setIsDeleteOpen(false);
     setIsDeleted(true);
-    deleteTransaction(transaction.id);
-    showToast("Transaction deleted successfully!");
-    navigate("/");
+    deleteTransaction(transaction.id, {
+      onSuccess: () => {
+        showToast("Transaction deleted successfully!");
+        navigate("/");
+      },
+      onError: (error) => {
+        setIsDeleted(false);
+        showToast(saveErrorMessage(error, isDemo));
+      },
+    });
   }
 
   function discardChanges() {
@@ -174,6 +203,7 @@ export default function TransactionDetail() {
               id="transaction-name"
               value={form.name}
               onChange={(v) => setField("name", v)}
+              maxLength={MAX_NAME_LENGTH}
               error={errors.name}
             />
           </div>
@@ -251,8 +281,8 @@ export default function TransactionDetail() {
             >
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
-              Save
+            <Button type="submit" variant="primary" disabled={isSaving}>
+              {isSaving ? "Saving…" : "Save"}
             </Button>
           </div>
         </form>
@@ -324,11 +354,19 @@ export default function TransactionDetail() {
 
           <div className="mt-10 flex items-center justify-end">
             <div className="flex gap-3">
-              <Button variant="primary" onClick={() => setIsEditing(true)}>
+              <Button
+                variant="primary"
+                onClick={startEditing}
+                disabled={isDeleting}
+              >
                 Edit
               </Button>
-              <Button variant="delete" onClick={handleDelete}>
-                Delete
+              <Button
+                variant="delete"
+                onClick={handleDelete}
+                disabled={isDeleting}
+              >
+                {isDeleting ? "Deleting…" : "Delete"}
               </Button>
             </div>
           </div>

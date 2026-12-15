@@ -22,6 +22,8 @@
   --color-bg-chart-highlight: var(--category-navy-bg);
   --color-bg-hero-outline: #0f2a57;
   --color-transaction-card-bg: #f9fcff;
+  --color-bg-field: #f9fcff;
+  --color-text-id-label: #7a5c1e;
 
   --color-text-primary: #0f2a57;
   --color-text-secondary: #5b6b82;
@@ -47,6 +49,7 @@
   --color-btn-secondary-border: #0f2a57;
   --color-btn-danger-bg: #c4392b;
   --color-btn-danger-text: #ffffff;
+  --color-btn-navigation-text: var(--color-text-primary);
 
   --color-expense-bg: #fbd9d4;
   --color-expense-text: #a82e22;
@@ -116,6 +119,7 @@
     inset 0 1px 4px rgba(14, 34, 71, 0.05),
     inset 0 -2px 4px rgba(14, 34, 71, 0.2);
   --shadow-panel: 0 3px 4px rgba(0, 0, 0, 0.25);
+  --shadow-clip-slot: inset 0 3px 4px rgba(0, 0, 0, 0.25);
 }
 
 [data-theme="dark"] {
@@ -127,6 +131,8 @@
   --color-bg-panel-hover: #2462a0;
   --color-bg-hero-outline: #c9d6ec;
   --color-transaction-card-bg: #12193a;
+  --color-bg-field: #1a2560;
+  --color-text-id-label: #d4b26a;
 
   --color-text-primary: #eef2fb;
   --color-text-secondary: #9aa6c9;
@@ -231,6 +237,16 @@ body {
 .nav-focus:focus-visible {
   outline-color: currentColor;
   outline-offset: -4px;
+}
+
+/* An input inside a bordered box shows the focus ring on the box. */
+.field-box:has(input:focus-visible) {
+  outline: 2px solid var(--color-btn-primary-bg);
+  outline-offset: 2px;
+}
+
+.field-box input:focus-visible {
+  outline: none;
 }
 
 @keyframes toast-in {

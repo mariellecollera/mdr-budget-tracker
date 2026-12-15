@@ -1,40 +1,71 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it } from "vitest";
-import { ToastProvider } from "../../context/ToastProvider";
-import { TransactionsProvider } from "../../context/TransactionsProvider";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { Route, Routes } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+import { fakeAuth, fakeSession } from "../../test/fakeAuth";
+import { renderApp } from "../../test/renderApp";
+import {
+  callTo,
+  fail,
+  mockSupabase,
+  ok,
+  type MockRequest,
+} from "../../test/supabaseMock";
 import TransactionDetail from "./TransactionDetail";
+
+const supabase = vi.hoisted(() => ({ client: null as unknown }));
+
+vi.mock("../../lib/supabase", () => ({
+  getSupabase: () => supabase.client,
+}));
 
 const NOT_FOUND = /doesn't exist or was already deleted/;
 
-function renderDetail(id: string) {
-  window.localStorage.setItem(
-    "lumon-transactions",
-    JSON.stringify([
-      {
-        id: "a",
-        name: "Lunch",
-        date: "2026-11-25",
-        type: "Expense",
-        category: "Food",
-        amount: 120,
-        paymentMethod: "maribank",
-      },
-    ]),
-  );
-  render(
-    <MemoryRouter initialEntries={[`/transaction/${id}`]}>
-      <ToastProvider>
-        <TransactionsProvider>
-          <Routes>
-            <Route path="/" element={<p>Dashboard screen</p>} />
-            <Route path="/transaction/:id" element={<TransactionDetail />} />
-          </Routes>
-        </TransactionsProvider>
-      </ToastProvider>
-    </MemoryRouter>,
+const LUNCH = {
+  id: "a",
+  name: "Lunch",
+  amount: 120,
+  type: "expense",
+  occurred_on: "2026-11-25",
+  payment_method: "maribank",
+  categories: { name: "Food" },
+};
+
+let requests: MockRequest[];
+
+/** A database holding one transaction. A demo user's writes change nothing. */
+function renderDetail(id: string, { demo = false } = {}) {
+  let row: typeof LUNCH | null = { ...LUNCH };
+  const database = mockSupabase((request) => {
+    if (request.table === "categories") {
+      return ok([{ id: "food", name: "Food", type: "expense" }]);
+    }
+    const update = callTo(request, "update")?.[1];
+    const isDelete = Boolean(callTo(request, "delete"));
+    if ((update || isDelete) && demo) return fail(406, "PGRST116");
+    if (isDelete) {
+      row = null;
+      return ok({ id: "a" });
+    }
+    if (update && row) row = { ...row, ...(update as object) };
+    return ok(callTo(request, "eq")?.[2] === "a" ? row : null);
+  });
+  requests = database.requests;
+  supabase.client = {
+    ...database.client,
+    ...fakeAuth(fakeSession({ demo })),
+  };
+
+  renderApp(
+    <Routes>
+      <Route path="/" element={<p>Dashboard screen</p>} />
+      <Route path="/transaction/:id" element={<TransactionDetail />} />
+    </Routes>,
+    `/transaction/${id}`,
   );
 }
+
+const button = (name: string) => screen.getByRole("button", { name });
+const findButton = (name: string) => screen.findByRole("button", { name });
 
 function select(label: string) {
   return screen.getByLabelText(label) as HTMLSelectElement;
@@ -47,39 +78,80 @@ function optionsOf(label: string) {
     .map((option) => option.text);
 }
 
+function confirmDelete() {
+  fireEvent.click(button("Delete"));
+  // The confirm button inside the dialog comes first in the document.
+  fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]);
+}
+
+const writes = () =>
+  requests.filter((r) => callTo(r, "update") || callTo(r, "delete"));
+
 describe("TransactionDetail", () => {
-  it("says so when the transaction does not exist", () => {
+  it("says so when the transaction does not exist", async () => {
     renderDetail("missing");
 
-    expect(screen.getByText(NOT_FOUND)).toBeTruthy();
+    expect(await screen.findByText(NOT_FOUND)).toBeTruthy();
   });
 
-  it("offers only the chosen type's categories when editing", () => {
+  it("offers only the chosen type's categories when editing", async () => {
     renderDetail("a");
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(await findButton("Edit"));
     expect(optionsOf("Category")).toContain("Groceries");
     expect(optionsOf("Category")).not.toContain("Salary");
 
-    fireEvent.click(screen.getByRole("button", { name: "Income" }));
+    fireEvent.click(button("Income"));
 
     expect(optionsOf("Category")).toContain("Salary");
     expect(optionsOf("Category")).not.toContain("Groceries");
     expect(select("Category").value).toBe("");
   });
 
-  it("saves a new payment method", () => {
+  it("saves a new payment method", async () => {
     renderDetail("a");
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(await findButton("Edit"));
     expect(select("Payment method").value).toBe("maribank");
 
     fireEvent.change(select("Payment method"), { target: { value: "gcash" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(button("Save"));
 
-    expect(screen.getByText("GCash")).toBeTruthy();
+    expect(await screen.findByText("GCash")).toBeTruthy();
+  });
+
+  it("does not send a blank name", async () => {
+    renderDetail("a");
+    fireEvent.click(await findButton("Edit"));
+
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "  " },
+    });
+    fireEvent.click(button("Save"));
+
+    expect(screen.getByText("Give this transaction a name")).toBeTruthy();
+    expect(writes()).toEqual([]);
+  });
+
+  it.each([
+    ["saving", () => fireEvent.click(button("Edit")), "Save"],
+    ["deleting", confirmDelete, null],
+  ])("explains that the demo is read-only when %s", async (_n, act, then) => {
+    renderDetail("a", { demo: true });
+    await findButton("Edit");
+
+    act();
+    if (then) fireEvent.click(button(then));
+
+    expect(
+      await screen.findByText(
+        "The demo is read-only. Sign up to save your own data.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("Dashboard screen")).toBeNull();
   });
 
   it("never shows the not found message while deleting", async () => {
     renderDetail("a");
+    await findButton("Delete");
     // The message would be gone again by the time the test could look, so
     // record every node that gets added to the page along the way.
     const added: string[] = [];
@@ -92,12 +164,11 @@ describe("TransactionDetail", () => {
     });
     observer.observe(document.body, { subtree: true, childList: true });
 
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    // The confirm button inside the dialog comes first in the document.
-    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]);
+    confirmDelete();
 
     expect(await screen.findByText("Dashboard screen")).toBeTruthy();
     observer.disconnect();
+    await waitFor(() => expect(writes()).toHaveLength(1));
     expect(added.filter((text) => NOT_FOUND.test(text))).toEqual([]);
   });
 });

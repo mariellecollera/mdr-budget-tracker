@@ -38,8 +38,8 @@ export interface TransactionFilters {
   /** Matches any part of the name, ignoring case. */
   search?: string;
   type?: TxnType;
-  /** A category id, so income and expense "Other" stay separate. */
-  categoryId?: string;
+  /** Category ids; "Other" has one for income and one for expense. */
+  categoryIds?: string[];
   paymentMethod?: PaymentMethod;
   /** First and last date to include, as YYYY-MM-DD. */
   from?: string;
@@ -112,8 +112,8 @@ export async function listTransactions(
   const search = filters.search?.trim();
   if (search) query = query.ilike("name", `%${escapeLike(search)}%`);
   if (filters.type) query = query.eq("type", DB_TYPES[filters.type]);
-  if (filters.categoryId) {
-    query = query.eq("category_id", filters.categoryId);
+  if (filters.categoryIds) {
+    query = query.in("category_id", filters.categoryIds);
   }
   if (filters.paymentMethod) {
     query = query.eq("payment_method", filters.paymentMethod);
@@ -130,6 +130,19 @@ export async function listTransactions(
       .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1),
   );
   return rows.map(toTransaction);
+}
+
+/** One transaction, or `null` if it is gone or isn't the user's. */
+export async function getTransaction(id: string): Promise<Transaction | null> {
+  const response = await getSupabase()
+    .from("transactions")
+    .select(COLUMNS)
+    .eq("id", id)
+    .maybeSingle();
+  // 22P02: the id in the address isn't a valid UUID, so nothing has it.
+  if (response.error?.code === "22P02") return null;
+  if (response.error) unwrap(response);
+  return response.data ? toTransaction(response.data) : null;
 }
 
 export async function createTransaction(
