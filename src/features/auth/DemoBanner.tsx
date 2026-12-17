@@ -1,23 +1,12 @@
-import { useNavigate } from "react-router-dom";
-import { useToast } from "../../context/ToastContext";
+import { useLeaveDemo } from "./useLeaveDemo";
 import { useSession } from "./useSession";
 
 /** Tells a demo visitor that nothing can be changed, and offers sign up. */
 export default function DemoBanner() {
-  const { isDemo, signOut } = useSession();
-  const { showToast } = useToast();
-  const navigate = useNavigate();
+  const { isDemo } = useSession();
+  const leaveDemo = useLeaveDemo();
 
   if (!isDemo) return null;
-
-  async function handleSignUp() {
-    try {
-      await signOut();
-      navigate("/signup", { replace: true });
-    } catch {
-      showToast("Couldn't leave the demo. Try again.");
-    }
-  }
 
   return (
     // Sticks to the top, below toasts and dialogs. The negative margin cancels
@@ -34,7 +23,7 @@ export default function DemoBanner() {
       <span>This is a demo account.</span>
       <button
         type="button"
-        onClick={handleSignUp}
+        onClick={() => leaveDemo("/signup")}
         className="font-bold underline hover:opacity-70"
       >
         Sign up to save your data

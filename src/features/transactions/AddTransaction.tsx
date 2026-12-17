@@ -16,6 +16,7 @@ import {
 import { useToast } from "../../context/ToastContext";
 import { TYPES } from "../../lib/typetoggle";
 import type { Category, PaymentMethod } from "../../types";
+import { useDemoPrompt } from "../auth/useDemoPrompt";
 import { useSession } from "../auth/useSession";
 import {
   MAX_NAME_LENGTH,
@@ -38,6 +39,7 @@ const EMPTY_FORM: TransactionForm = {
 export default function AddTransaction() {
   const { mutate: addTransaction, isPending } = useAddTransaction();
   const { isDemo } = useSession();
+  const { promptSignUp, isOpen: isDemoPromptOpen } = useDemoPrompt();
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [form, setForm] = useState<TransactionForm>(EMPTY_FORM);
@@ -64,7 +66,11 @@ export default function AddTransaction() {
         showToast("Transaction added successfully!");
         navigate("/");
       },
-      onError: (error) => showToast(saveErrorMessage(error, isDemo)),
+      onError: (error) => {
+        // The database refuses every demo save.
+        if (isDemo) promptSignUp();
+        else showToast(saveErrorMessage(error));
+      },
     });
   }
 
@@ -72,7 +78,8 @@ export default function AddTransaction() {
     setIsModalOpen(true);
   }
 
-  useClickOutside(cardRef, handleDiscard, !isModalOpen);
+  // The demo dialog sits outside the card, so its clicks must not count.
+  useClickOutside(cardRef, handleDiscard, !isModalOpen && !isDemoPromptOpen);
 
   return (
     <Layout variant="modal" clickOutsideRef={cardRef}>

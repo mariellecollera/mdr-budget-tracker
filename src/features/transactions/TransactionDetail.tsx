@@ -25,6 +25,7 @@ import {
 import { useToast } from "../../context/ToastContext";
 import { TYPES } from "../../lib/typetoggle";
 import type { Category, PaymentMethod } from "../../types";
+import { useDemoPrompt } from "../auth/useDemoPrompt";
 import { useSession } from "../auth/useSession";
 import {
   MAX_NAME_LENGTH,
@@ -44,6 +45,7 @@ export default function TransactionDetail() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const { isDemo } = useSession();
+  const { promptSignUp } = useDemoPrompt();
   const { data: transaction, isError, refetch } = useTransactionQuery(id);
   const { mutate: updateTransaction, isPending: isSaving } =
     useUpdateTransaction();
@@ -109,6 +111,8 @@ export default function TransactionDetail() {
 
   function startEditing() {
     if (!transaction) return;
+    // The demo can't save, so say so now instead of after filling in a form.
+    if (isDemo) return promptSignUp();
     setForm({
       name: transaction.name,
       date: transaction.date,
@@ -135,12 +139,14 @@ export default function TransactionDetail() {
           setIsEditing(false);
           showToast("Transaction updated successfully!");
         },
-        onError: (error) => showToast(saveErrorMessage(error, isDemo)),
+        onError: (error) => showToast(saveErrorMessage(error)),
       },
     );
   }
 
   function handleDelete() {
+    // Likewise, no confirmation dialog for something that can't happen.
+    if (isDemo) return promptSignUp();
     setIsDeleteOpen(true);
   }
 
@@ -155,7 +161,7 @@ export default function TransactionDetail() {
       },
       onError: (error) => {
         setIsDeleted(false);
-        showToast(saveErrorMessage(error, isDemo));
+        showToast(saveErrorMessage(error));
       },
     });
   }

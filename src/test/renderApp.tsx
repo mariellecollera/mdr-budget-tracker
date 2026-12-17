@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { ThemeProvider } from "../context/ThemeProvider";
 import { ToastProvider } from "../context/ToastProvider";
 import { AuthProvider } from "../features/auth/AuthProvider";
+import { DemoPromptProvider } from "../features/auth/DemoPromptProvider";
 
 /**
  * Renders `ui` at a path inside every provider the app uses. The test mocks
@@ -28,8 +29,10 @@ export function renderApp(ui: ReactNode, path = "/") {
         <AuthProvider>
           <ThemeProvider>
             <ToastProvider>
-              {ui}
-              <Location />
+              <DemoPromptProvider>
+                {ui}
+                <Location />
+              </DemoPromptProvider>
             </ToastProvider>
           </ThemeProvider>
         </AuthProvider>
