@@ -3,6 +3,7 @@ export interface MockResponse {
   data: unknown;
   error: { message: string; code: string } | null;
   status: number;
+  count?: number;
 }
 
 /**
