@@ -60,6 +60,8 @@ export function TextInput({
           onChange={onChange ? (e) => onChange(e.target.value) : undefined}
           placeholder={placeholder}
           readOnly={readOnly}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
           className={`w-full rounded-xl px-4 py-3 text-sm outline-none disabled:opacity-60 ${isDate ? "pl-11" : ""} ${isCurrency ? "pl-8" : ""}`}
           style={{
             border: `1.5px solid ${error ? "var(--color-expense-text)" : "var(--color-border)"}`,
@@ -86,6 +88,7 @@ export function TextInput({
       </div>
       {error && (
         <p
+          id={`${id}-error`}
           className="mt-1 text-xs font-medium"
           style={{ color: "var(--color-expense-text)" }}
         >
@@ -121,6 +124,8 @@ export function SelectInput({
           id={id}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
           className="w-full appearance-none rounded-xl px-4 py-3 text-sm outline-none"
           style={{
             border: `1.5px solid ${error ? "var(--color-expense-text)" : "var(--color-border)"}`,
@@ -151,6 +156,7 @@ export function SelectInput({
       </div>
       {error && (
         <p
+          id={`${id}-error`}
           className="mt-1 text-xs font-medium"
           style={{ color: "var(--color-expense-text)" }}
         >
