@@ -1,31 +1,25 @@
+import { ArrowLeft } from "lucide-react";
 import { useRef, useState, type SyntheticEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import Layout from "../../components/Layout";
 import Button from "../../components/Button";
 import Modal from "../../components/Modal";
-import TypeToggle from "../../components/TypeToggle";
-import { FieldLabel, TextInput, SelectInput } from "../../components/FormField";
+import TextLink from "../../components/TextLink";
 import { useClickOutside } from "../../hooks/useClickOutside";
-import { categoriesFor } from "../../lib/categories";
 import { saveErrorMessage } from "../../lib/errorMessage";
 import { todayISO } from "../../lib/format";
-import {
-  DEFAULT_PAYMENT_METHOD,
-  PAYMENT_METHODS,
-} from "../../lib/paymentMethods";
+import { DEFAULT_PAYMENT_METHOD } from "../../lib/paymentMethods";
 import { useToast } from "../../context/ToastContext";
-import { TYPES } from "../../lib/typetoggle";
-import type { Category, PaymentMethod } from "../../types";
 import { useDemoPrompt } from "../auth/useDemoPrompt";
 import { useSession } from "../auth/useSession";
 import {
-  MAX_NAME_LENGTH,
   parseForm,
-  withType,
   type TransactionForm,
   type TransactionFormErrors,
 } from "./form";
 import { useAddTransaction } from "./hooks";
+import { useReturnTo } from "./returnTo";
+import TransactionFields from "./TransactionFields";
 
 const EMPTY_FORM: TransactionForm = {
   name: "",
@@ -34,6 +28,7 @@ const EMPTY_FORM: TransactionForm = {
   category: "",
   amount: "",
   paymentMethod: DEFAULT_PAYMENT_METHOD,
+  note: "",
 };
 
 export default function AddTransaction() {
@@ -41,18 +36,12 @@ export default function AddTransaction() {
   const { isDemo } = useSession();
   const { promptSignUp, isOpen: isDemoPromptOpen } = useDemoPrompt();
   const navigate = useNavigate();
+  const back = useReturnTo();
   const { showToast } = useToast();
   const [form, setForm] = useState<TransactionForm>(EMPTY_FORM);
   const [errors, setErrors] = useState<TransactionFormErrors>({});
   const [isModalOpen, setIsModalOpen] = useState(false);
   const cardRef = useRef(null);
-
-  function setField<K extends keyof TransactionForm>(
-    field: K,
-    value: TransactionForm[K],
-  ) {
-    setForm((prev) => ({ ...prev, [field]: value }));
-  }
 
   function handleSubmit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -64,7 +53,7 @@ export default function AddTransaction() {
     addTransaction(input, {
       onSuccess: () => {
         showToast("Transaction added successfully!");
-        navigate("/");
+        navigate(back.path);
       },
       onError: (error) => {
         // The database refuses every demo save.
@@ -86,7 +75,7 @@ export default function AddTransaction() {
       <Modal
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        onConfirm={() => navigate("/")}
+        onConfirm={() => navigate(back.path)}
         title="Discard this transaction?"
         message="Your entries haven't been saved. Leaving now will discard them."
         confirmLabel="Discard"
@@ -94,6 +83,11 @@ export default function AddTransaction() {
       />
 
       <form onSubmit={handleSubmit} noValidate>
+        {/* Asks first, like Discard, so typed entries aren't lost. */}
+        <TextLink onClick={handleDiscard} className="mb-4">
+          <ArrowLeft size={16} aria-hidden="true" />
+          {back.label}
+        </TextLink>
         <h1
           className="font-display text-xl font-bold"
           style={{ color: "var(--color-text-primary)" }}
@@ -108,72 +102,7 @@ export default function AddTransaction() {
           New Transaction
         </h1>
 
-        <div className="mt-6">
-          <FieldLabel htmlFor="transaction-name">Name</FieldLabel>
-          <TextInput
-            id="transaction-name"
-            value={form.name}
-            onChange={(v) => setField("name", v)}
-            placeholder="e.g. Grocery Run"
-            maxLength={MAX_NAME_LENGTH}
-            error={errors.name}
-          />
-        </div>
-
-        <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
-          <div>
-            <FieldLabel htmlFor="date">Date</FieldLabel>
-            <TextInput
-              id="date"
-              type="date"
-              value={form.date}
-              onChange={(v) => setField("date", v)}
-              error={errors.date}
-            />
-          </div>
-          <div>
-            <TypeToggle
-              label="Type"
-              choices={TYPES}
-              value={form.type}
-              onChange={(v) => setForm((prev) => withType(prev, v))}
-            />
-          </div>
-
-          <div>
-            <FieldLabel htmlFor="category">Category</FieldLabel>
-            <SelectInput
-              id="category"
-              value={form.category}
-              onChange={(v) => setField("category", v as Category)}
-              options={categoriesFor(form.type)}
-              placeholder="Select a category"
-              error={errors.category}
-            />
-          </div>
-          <div>
-            <FieldLabel htmlFor="amount">Amount</FieldLabel>
-            <TextInput
-              id="amount"
-              type="number"
-              step="0.01"
-              min="0"
-              value={form.amount}
-              onChange={(v) => setField("amount", v)}
-              placeholder="0.00"
-              error={errors.amount}
-            />
-          </div>
-          <div>
-            <FieldLabel htmlFor="payment-method">Payment method</FieldLabel>
-            <SelectInput
-              id="payment-method"
-              value={form.paymentMethod}
-              onChange={(v) => setField("paymentMethod", v as PaymentMethod)}
-              options={PAYMENT_METHODS}
-            />
-          </div>
-        </div>
+        <TransactionFields form={form} errors={errors} onChange={setForm} />
 
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
