@@ -10,6 +10,7 @@ import {
 } from "../../test/supabaseMock";
 import type { TransactionInput } from "../../types";
 import {
+  countTransactions,
   createTransaction,
   deleteTransaction,
   listCategories,
@@ -37,6 +38,8 @@ const ROW = {
   type: "expense",
   occurred_on: "2026-11-25",
   payment_method: "gcash",
+  note: null,
+  bill_id: null,
   categories: { name: "Food" },
 };
 
@@ -47,6 +50,7 @@ const INPUT: TransactionInput = {
   category: "Food",
   amount: 120.5,
   paymentMethod: "gcash",
+  note: "  ",
 };
 
 const SAVED_ROW = {
@@ -56,6 +60,7 @@ const SAVED_ROW = {
   category_id: "food",
   payment_method: "gcash",
   occurred_on: "2026-11-25",
+  note: null,
 };
 
 let requests: MockRequest[];
@@ -91,8 +96,18 @@ describe("listTransactions", () => {
         category: "Food",
         amount: 120.5,
         paymentMethod: "gcash",
+        note: "",
+        fromBill: false,
       },
     ]);
+  });
+
+  it("keeps the note and marks a bill payment", async () => {
+    respondWith(ok([{ ...ROW, note: "Split", bill_id: "rent" }]));
+
+    const [transaction] = await listTransactions();
+
+    expect(transaction).toMatchObject({ note: "Split", fromBill: true });
   });
 
   it("shows an unknown category as Other", async () => {
@@ -174,6 +189,29 @@ describe("listTransactions", () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 401, code: "PGRST301" });
+  });
+});
+
+describe("countTransactions", () => {
+  it("asks only for the number of matches", async () => {
+    respondWith({ ...ok(null), count: 248 });
+
+    await expect(countTransactions({ type: "Income" })).resolves.toBe(248);
+    expect(callTo(requests[0], "select")).toEqual([
+      "select",
+      "id",
+      { count: "exact", head: true },
+    ]);
+    expect(callTo(requests[0], "eq")).toEqual(["eq", "type", "income"]);
+  });
+
+  it("throws the status and code of a failed request", async () => {
+    respondWith(fail(500, "XX000"));
+
+    await expect(countTransactions()).rejects.toMatchObject({
+      status: 500,
+      code: "XX000",
+    });
   });
 });
 
