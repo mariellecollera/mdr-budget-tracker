@@ -64,8 +64,16 @@ export function initialsOf(name: string): string {
 
 /** Routes without their own tab, and the tab they belong under. */
 const SUB_PAGES = [
-  { path: "/add", title: "Add Transaction", section: TRANSACTIONS },
-  { path: "/transaction/:id", title: "View Transaction", section: TRANSACTIONS },
+  {
+    path: "/transactions/new",
+    title: "Add Transaction",
+    section: TRANSACTIONS,
+  },
+  {
+    path: "/transactions/:id",
+    title: "View Transaction",
+    section: TRANSACTIONS,
+  },
 ];
 
 export interface CurrentPage {
