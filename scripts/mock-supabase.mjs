@@ -43,7 +43,33 @@ let rows = [
   type: categoryById(category).type,
   occurred_on: iso(daysAgo),
   payment_method: "gcash",
+  note: id === "a3" ? "Split with Dylan and Irving" : null,
+  bill_id: id === "a4" ? "mock-bill" : null,
 }));
+
+// Older entries, enough for "Load more".
+const PAST = [
+  ["Jeepney fare", 26, "transport", "cash"],
+  ["Coffee", 145, "food", "maribank"],
+  ["Electric bill", 2140.5, "utilities", "bdo"],
+  ["Pharmacy", 612.5, "health", "gcash"],
+  ["Allowance", 2500, "allowance", "gcash"],
+  ["Movie night", 680, "fun", "cash"],
+];
+for (let i = 0; i < 56; i += 1) {
+  const [name, amount, category, method] = PAST[i % PAST.length];
+  rows.push({
+    id: `p${i}`,
+    name,
+    amount,
+    category_id: category,
+    type: categoryById(category).type,
+    occurred_on: iso(5 + i),
+    payment_method: method,
+    note: null,
+    bill_id: category === "utilities" ? "mock-bill" : null,
+  });
+}
 let nextId = 1;
 
 const withCategory = (row) => ({
@@ -135,6 +161,16 @@ function filtered(params) {
   const type = equals("type");
   if (type) list = list.filter((r) => r.type === type);
 
+  const method = equals("payment_method");
+  if (method) list = list.filter((r) => r.payment_method === method);
+
+  for (const bound of params.getAll("occurred_on")) {
+    const [operator, date] = bound.split(".");
+    list = list.filter((r) =>
+      operator === "gte" ? r.occurred_on >= date : r.occurred_on <= date,
+    );
+  }
+
   const ids = params.get("category_id")?.match(/^in\.\((.*)\)$/)?.[1];
   if (ids !== undefined) {
     const wanted = ids.split(",").map((v) => v.replaceAll('"', ""));
@@ -185,7 +221,8 @@ function handle(request, url, body, send) {
   if (path === "/rest/v1/transactions") {
     const id = url.searchParams.get("id")?.replace(/^eq\./, "");
 
-    if (request.method !== "GET" && user?.id === "demo-user") {
+    const reads = request.method === "GET" || request.method === "HEAD";
+    if (!reads && user?.id === "demo-user") {
       return request.method === "POST"
         ? send(403, { code: "42501", message: "row-level security" })
         : send(406, noRow);
@@ -205,6 +242,11 @@ function handle(request, url, body, send) {
       return send(200, { id });
     }
 
+    // A HEAD request only asks how many rows match.
+    if (request.method === "HEAD") {
+      const count = filtered(url.searchParams).length;
+      return send(200, undefined, { "Content-Range": `*/${count}` });
+    }
     const list = filtered(url.searchParams).map(withCategory);
     if (request.headers.accept?.includes("vnd.pgrst.object")) {
       return list[0] ? send(200, list[0]) : send(406, noRow);
@@ -218,13 +260,15 @@ function handle(request, url, body, send) {
 /** Starts the fake backend. It listens on this computer only. */
 export function startMockSupabase() {
   const server = http.createServer((request, response) => {
-    const send = (status, data) => {
+    const send = (status, data, headers) => {
       response.writeHead(status, {
+        ...headers,
+        "Access-Control-Expose-Headers": "Content-Range",
         "Content-Type": "application/json",
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Headers":
           "authorization, apikey, content-type, prefer, accept, x-client-info, accept-profile, content-profile, x-supabase-api-version",
-        "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+        "Access-Control-Allow-Methods": "GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS",
       });
       response.end(data === undefined ? "" : JSON.stringify(data));
     };
