@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseForm, type TransactionForm } from "./form";
+import { isFarFuture, parseForm, type TransactionForm } from "./form";
 
 const FORM: TransactionForm = {
   name: "  Lunch  ",
@@ -8,6 +8,7 @@ const FORM: TransactionForm = {
   category: "Food",
   amount: "120.50",
   paymentMethod: "cash",
+  note: "  Split  ",
 };
 
 describe("parseForm", () => {
@@ -16,6 +17,7 @@ describe("parseForm", () => {
       ...FORM,
       name: "Lunch",
       amount: 120.5,
+      note: "Split",
     });
   });
 
@@ -33,10 +35,21 @@ describe("parseForm", () => {
     ["amount", "1.005", "Use at most 2 decimal places"],
     ["date", "", "Enter a date"],
     ["category", "", "Pick a category"],
+    ["note", "x".repeat(201), "Notes can be up to 200 characters"],
   ])("rejects the %s %j", (field, value, message) => {
     const result = parseForm({ ...FORM, [field]: value });
 
     expect(result.input).toBeUndefined();
     expect(result.errors).toEqual({ [field]: message });
+  });
+});
+
+describe("isFarFuture", () => {
+  it.each([
+    ["2027-12-17", false],
+    ["2027-12-18", true],
+    ["2026-01-01", false],
+  ])("judges %s from 2026-12-17", (date, expected) => {
+    expect(isFarFuture(date, "2026-12-17")).toBe(expected);
   });
 });
