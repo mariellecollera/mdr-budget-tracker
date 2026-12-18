@@ -31,6 +31,7 @@ const INPUT: TransactionInput = {
   category: "Food",
   amount: 120,
   paymentMethod: "cash",
+  note: "",
 };
 
 function row(id: string) {
