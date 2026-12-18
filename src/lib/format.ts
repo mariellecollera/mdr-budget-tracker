@@ -94,3 +94,18 @@ export function formatDisplayDate(iso: string): string {
     day: "numeric",
   });
 }
+
+/** A list's date heading: "Today · Nov 14", or "Nov 12". */
+export function formatDateGroup(iso: string, today: string): string {
+  const d = parseISO(iso);
+  const thisYear = iso.slice(0, 4) === today.slice(0, 4);
+  const date = d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(thisYear ? {} : { year: "numeric" }),
+  });
+  if (iso === today) return `Today · ${date}`;
+  const yesterday = parseISO(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  return iso === localISO(yesterday) ? `Yesterday · ${date}` : date;
+}
