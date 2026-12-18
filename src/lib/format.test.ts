@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   endOfMonth,
+  formatDateGroup,
   endOfWeek,
   formatCurrency,
   isWithinRange,
@@ -63,5 +64,16 @@ describe("isWithinRange", () => {
     expect(isWithinRange("2026-11-01", "2026-11-01", "2026-11-30")).toBe(true);
     expect(isWithinRange("2026-11-30", "2026-11-01", "2026-11-30")).toBe(true);
     expect(isWithinRange("2026-12-01", "2026-11-01", "2026-11-30")).toBe(false);
+  });
+});
+
+describe("formatDateGroup", () => {
+  it.each([
+    ["2026-01-01", "Today \u00b7 Jan 1"],
+    ["2025-12-31", "Yesterday \u00b7 Dec 31, 2025"],
+    ["2026-03-05", "Mar 5"],
+    ["2024-03-05", "Mar 5, 2024"],
+  ])("labels %s", (date, label) => {
+    expect(formatDateGroup(date, "2026-01-01")).toBe(label);
   });
 });
