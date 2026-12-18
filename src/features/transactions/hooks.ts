@@ -9,6 +9,7 @@ import {
 import type { TransactionInput } from "../../types";
 import { summaryKeys } from "../summary/hooks";
 import {
+  countTransactions,
   createTransaction,
   deleteTransaction,
   getTransaction,
@@ -23,6 +24,8 @@ export const transactionKeys = {
   all: ["transactions"] as const,
   list: (filters: TransactionFilters) => ["transactions", filters] as const,
   detail: (id: string) => ["transactions", "detail", id] as const,
+  count: (filters: TransactionFilters) =>
+    ["transactions", "count", filters] as const,
 };
 
 /** Default categories rarely change, so they are fetched once. */
@@ -46,6 +49,15 @@ export function useTransactionsQuery(filters: TransactionFilters = {}) {
       lastPage.length === PAGE_SIZE ? lastPageParam + 1 : undefined,
     select: (data) => data.pages.flat(),
     // Keeps the old list on screen while a new filter loads.
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** How many transactions match the filters, loaded or not. */
+export function useTransactionCountQuery(filters: TransactionFilters = {}) {
+  return useQuery({
+    queryKey: transactionKeys.count(filters),
+    queryFn: () => countTransactions(filters),
     placeholderData: keepPreviousData,
   });
 }
