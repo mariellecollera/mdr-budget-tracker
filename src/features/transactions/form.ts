@@ -16,6 +16,7 @@ export interface TransactionForm {
   /** Kept as a string while typing; converted to a number on save. */
   amount: string;
   paymentMethod: PaymentMethod;
+  note: string;
 }
 
 export type TransactionFormErrors = Partial<Record<keyof TransactionForm, string>>;
@@ -33,6 +34,7 @@ export function withType(
 }
 
 export const MAX_NAME_LENGTH = 60;
+export const MAX_NOTE_LENGTH = 200;
 /** The database refuses this much or more. */
 const MAX_AMOUNT = 10_000_000_000;
 
@@ -72,6 +74,9 @@ export function parseForm(
   if (amount) errors.amount = amount;
   if (!form.date) errors.date = "Enter a date";
   if (form.category === "") errors.category = "Pick a category";
+  if (form.note.trim().length > MAX_NOTE_LENGTH) {
+    errors.note = `Notes can be up to ${MAX_NOTE_LENGTH} characters`;
+  }
 
   if (form.category === "" || Object.keys(errors).length > 0) {
     return { errors };
@@ -84,6 +89,13 @@ export function parseForm(
       category: form.category,
       amount: Number(form.amount),
       paymentMethod: form.paymentMethod,
+      note: form.note.trim(),
     },
   };
+}
+
+/** Worth a second look, though it can still be saved. */
+export function isFarFuture(date: string, today: string): boolean {
+  const nextYear = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
+  return date > nextYear;
 }
