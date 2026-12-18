@@ -1,4 +1,4 @@
-import { unwrap } from "../../lib/apiError";
+import { ApiError, unwrap } from "../../lib/apiError";
 import { isCategoryFor } from "../../lib/categories";
 import { getSupabase } from "../../lib/supabase";
 import type {
@@ -21,11 +21,18 @@ const DB_TYPES: Record<TxnType, DbTxnType> = {
 };
 
 const COLUMNS =
-  "id, name, amount, type, occurred_on, payment_method, categories(name)";
+  "id, name, amount, type, occurred_on, payment_method, note, bill_id, categories(name)";
 
 type TransactionRow = Pick<
   Tables["transactions"]["Row"],
-  "id" | "name" | "amount" | "type" | "occurred_on" | "payment_method"
+  | "id"
+  | "name"
+  | "amount"
+  | "type"
+  | "occurred_on"
+  | "payment_method"
+  | "note"
+  | "bill_id"
 > & { categories: { name: string } | null };
 
 export type CategoryRow = Pick<
@@ -58,6 +65,8 @@ function toTransaction(row: TransactionRow): Transaction {
     category: isCategoryFor(type, category) ? category : "Other",
     amount: Number(row.amount),
     paymentMethod: row.payment_method,
+    note: row.note ?? "",
+    fromBill: Boolean(row.bill_id),
   };
 }
 
@@ -84,6 +93,7 @@ function toRow(input: TransactionInput, categories: CategoryRow[]) {
     category_id: categoryIdFor(categories, input.type, input.category),
     payment_method: input.paymentMethod,
     occurred_on: input.date,
+    note: input.note.trim() || null,
   };
 }
 
@@ -102,27 +112,42 @@ export async function listCategories(): Promise<CategoryRow[]> {
   );
 }
 
+/** The filter calls a transaction query and its count share. */
+interface Filterable<Query> {
+  ilike(column: "name", pattern: string): Query;
+  eq(column: "type" | "payment_method", value: string): Query;
+  in(column: "category_id", values: string[]): Query;
+  gte(column: "occurred_on", value: string): Query;
+  lte(column: "occurred_on", value: string): Query;
+}
+
+function applyFilters<Query extends Filterable<Query>>(
+  query: Query,
+  filters: TransactionFilters,
+): Query {
+  let filtered = query;
+  const search = filters.search?.trim();
+  if (search) filtered = filtered.ilike("name", `%${escapeLike(search)}%`);
+  if (filters.type) filtered = filtered.eq("type", DB_TYPES[filters.type]);
+  if (filters.categoryIds) {
+    filtered = filtered.in("category_id", filters.categoryIds);
+  }
+  if (filters.paymentMethod) {
+    filtered = filtered.eq("payment_method", filters.paymentMethod);
+  }
+  if (filters.from) filtered = filtered.gte("occurred_on", filters.from);
+  if (filters.to) filtered = filtered.lte("occurred_on", filters.to);
+  return filtered;
+}
+
 /** One page of transactions, newest first. Pages start at 0. */
 export async function listTransactions(
   filters: TransactionFilters = {},
   page = 0,
 ): Promise<Transaction[]> {
-  let query = getSupabase().from("transactions").select(COLUMNS);
-
-  const search = filters.search?.trim();
-  if (search) query = query.ilike("name", `%${escapeLike(search)}%`);
-  if (filters.type) query = query.eq("type", DB_TYPES[filters.type]);
-  if (filters.categoryIds) {
-    query = query.in("category_id", filters.categoryIds);
-  }
-  if (filters.paymentMethod) {
-    query = query.eq("payment_method", filters.paymentMethod);
-  }
-  if (filters.from) query = query.gte("occurred_on", filters.from);
-  if (filters.to) query = query.lte("occurred_on", filters.to);
-
+  const query = getSupabase().from("transactions").select(COLUMNS);
   const rows = unwrap(
-    await query
+    await applyFilters(query, filters)
       .order("occurred_on", { ascending: false })
       .order("created_at", { ascending: false })
       // A last tie-breaker, so a row can't move between pages.
@@ -130,6 +155,24 @@ export async function listTransactions(
       .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1),
   );
   return rows.map(toTransaction);
+}
+
+/** How many transactions match, without downloading them. */
+export async function countTransactions(
+  filters: TransactionFilters = {},
+): Promise<number> {
+  const query = getSupabase()
+    .from("transactions")
+    .select("id", { count: "exact", head: true });
+  const response = await applyFilters(query, filters);
+  if (response.error) {
+    throw new ApiError(
+      response.error.message,
+      response.status,
+      response.error.code,
+    );
+  }
+  return response.count ?? 0;
 }
 
 /** One transaction, or `null` if it is gone or isn't the user's. */
