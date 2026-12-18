@@ -27,6 +27,8 @@ const LUNCH = {
   type: "expense",
   occurred_on: "2026-11-25",
   payment_method: "maribank",
+  note: "With the team",
+  bill_id: null,
   categories: { name: "Food" },
 };
 
@@ -58,9 +60,10 @@ function renderDetail(id: string, { demo = false } = {}) {
   renderApp(
     <Routes>
       <Route path="/" element={<p>Dashboard screen</p>} />
-      <Route path="/transaction/:id" element={<TransactionDetail />} />
+      <Route path="/transactions" element={<p>Transactions screen</p>} />
+      <Route path="/transactions/:id" element={<TransactionDetail />} />
     </Routes>,
-    `/transaction/${id}`,
+    `/transactions/${id}`,
   );
 }
 
@@ -155,6 +158,12 @@ describe("TransactionDetail", () => {
     expect(writes()).toEqual([]);
   });
 
+  it("shows the note", async () => {
+    renderDetail("a");
+
+    expect(await screen.findByText("With the team")).toBeTruthy();
+  });
+
   it("never shows the not found message while deleting", async () => {
     renderDetail("a");
     await findButton("Delete");
@@ -172,7 +181,7 @@ describe("TransactionDetail", () => {
 
     confirmDelete();
 
-    expect(await screen.findByText("Dashboard screen")).toBeTruthy();
+    expect(await screen.findByText("Transactions screen")).toBeTruthy();
     observer.disconnect();
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(added.filter((text) => NOT_FOUND.test(text))).toEqual([]);
