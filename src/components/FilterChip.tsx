@@ -1,0 +1,116 @@
+import { ChevronDown, Plus, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useClickOutside } from "../hooks/useClickOutside";
+
+const PANEL_WIDTH = 264;
+
+interface FilterChipProps {
+  /** What the filter is about, such as "Category". */
+  label: string;
+  /** What is chosen. Leave it out while the filter is off. */
+  value?: string;
+  /** Turns the filter off. Only offered while it is on. */
+  onClear: () => void;
+  /** The choices, shown in a panel. Call `close` once a choice is final. */
+  children: (close: () => void) => ReactNode;
+}
+
+/**
+ * A filter shown as a pill. Dashed while off, filled once something is chosen,
+ * with its own button to remove it. Clicking it opens the choices.
+ */
+export default function FilterChip({
+  label,
+  value,
+  onClear,
+  children,
+}: FilterChipProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [alignRight, setAlignRight] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  const isOn = value !== undefined;
+
+  useClickOutside(root, () => setIsOpen(false), isOpen);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    // A chip near the right edge opens its panel leftward, to stay on screen.
+    const left = root.current?.getBoundingClientRect().left ?? 0;
+    setAlignRight(left + PANEL_WIDTH > window.innerWidth - 12);
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setIsOpen(false);
+      trigger.current?.focus();
+    }
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [isOpen]);
+
+  return (
+    <div ref={root} className="relative">
+      <div
+        className="inline-flex items-center rounded-full text-sm"
+        style={{
+          border: `1.5px ${isOn ? "solid" : "dashed"} var(--color-border)`,
+          backgroundColor: isOn
+            ? "var(--color-btn-primary-bg)"
+            : "var(--color-bg-card)",
+          color: isOn
+            ? "var(--color-btn-primary-text)"
+            : "var(--color-text-primary)",
+        }}
+      >
+        {isOn && (
+          <button
+            type="button"
+            onClick={onClear}
+            aria-label={`Remove ${label} filter`}
+            className="rounded-full py-2 pr-1 pl-3 hover:opacity-70"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        )}
+        <button
+          ref={trigger}
+          type="button"
+          onClick={() => setIsOpen((open) => !open)}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? panelId : undefined}
+          className={`flex items-center gap-1.5 rounded-full py-2 pr-3 hover:opacity-70 ${isOn ? "pl-1" : "pl-3"}`}
+        >
+          {!isOn && <Plus size={14} aria-hidden="true" />}
+          <span>{label}</span>
+          {isOn && (
+            <>
+              <span aria-hidden="true">|</span>
+              <span className="font-semibold">{value}</span>
+            </>
+          )}
+          <ChevronDown size={14} aria-hidden="true" />
+        </button>
+      </div>
+
+      {isOpen && (
+        <div
+          id={panelId}
+          role="dialog"
+          aria-label={`Filter by ${label.toLowerCase()}`}
+          className={`absolute z-20 mt-2 rounded-2xl p-3 ${alignRight ? "right-0" : "left-0"}`}
+          style={{
+            width: PANEL_WIDTH,
+            maxWidth: "calc(100vw - 2rem)",
+            backgroundColor: "var(--color-bg-card)",
+            border: "1.5px solid var(--color-border)",
+            boxShadow: "var(--shadow-panel)",
+          }}
+        >
+          {children(() => setIsOpen(false))}
+        </div>
+      )}
+    </div>
+  );
+}
