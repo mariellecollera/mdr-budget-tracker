@@ -11,26 +11,17 @@ import Skeleton from "../../components/Skeleton";
 import {
   CATEGORY_BADGE_BACKGROUNDS,
   CATEGORY_COLORS,
-  categoriesFor,
 } from "../../lib/categories";
-import TypeToggle from "../../components/TypeToggle";
-import { FieldLabel, TextInput, SelectInput } from "../../components/FormField";
+import { FieldLabel } from "../../components/FormField";
 import { useClickOutside } from "../../hooks/useClickOutside";
 import { saveErrorMessage } from "../../lib/errorMessage";
 import { formatCurrency, formatDisplayDate } from "../../lib/format";
-import {
-  PAYMENT_METHODS,
-  paymentMethodLabel,
-} from "../../lib/paymentMethods";
+import { paymentMethodLabel } from "../../lib/paymentMethods";
 import { useToast } from "../../context/ToastContext";
-import { TYPES } from "../../lib/typetoggle";
-import type { Category, PaymentMethod } from "../../types";
 import { useDemoPrompt } from "../auth/useDemoPrompt";
 import { useSession } from "../auth/useSession";
 import {
-  MAX_NAME_LENGTH,
   parseForm,
-  withType,
   type TransactionForm,
   type TransactionFormErrors,
 } from "./form";
@@ -39,10 +30,13 @@ import {
   useTransactionQuery,
   useUpdateTransaction,
 } from "./hooks";
+import { useReturnTo } from "./returnTo";
+import TransactionFields from "./TransactionFields";
 
 export default function TransactionDetail() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
+  const back = useReturnTo();
   const { showToast } = useToast();
   const { isDemo } = useSession();
   const { promptSignUp } = useDemoPrompt();
@@ -94,19 +88,12 @@ export default function TransactionDetail() {
         <p style={{ color: "var(--color-text-primary)" }}>
           This transaction doesn't exist or was already deleted.
         </p>
-        <Button className="mt-6" onClick={() => navigate("/")}>
+        <Button className="mt-6" onClick={() => navigate(back.path)}>
           <ArrowLeft size={16} aria-hidden="true" />
-          Back to Dashboard
+          {back.label}
         </Button>
       </Layout>
     );
-  }
-
-  function setField<K extends keyof TransactionForm>(
-    field: K,
-    value: TransactionForm[K],
-  ) {
-    setForm((prev) => (prev ? { ...prev, [field]: value } : prev));
   }
 
   function startEditing() {
@@ -120,6 +107,7 @@ export default function TransactionDetail() {
       category: transaction.category,
       amount: String(transaction.amount),
       paymentMethod: transaction.paymentMethod,
+      note: transaction.note,
     });
     setErrors({});
     setIsEditing(true);
@@ -157,7 +145,7 @@ export default function TransactionDetail() {
     deleteTransaction(transaction.id, {
       onSuccess: () => {
         showToast("Transaction deleted successfully!");
-        navigate("/");
+        navigate(back.path);
       },
       onError: (error) => {
         setIsDeleted(false);
@@ -203,71 +191,7 @@ export default function TransactionDetail() {
             </h1>
           </div>
 
-          <div className="mt-6">
-            <FieldLabel htmlFor="transaction-name">Name</FieldLabel>
-            <TextInput
-              id="transaction-name"
-              value={form.name}
-              onChange={(v) => setField("name", v)}
-              maxLength={MAX_NAME_LENGTH}
-              error={errors.name}
-            />
-          </div>
-
-          <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
-            <div>
-              <FieldLabel htmlFor="date">Date</FieldLabel>
-              <TextInput
-                id="date"
-                type="date"
-                value={form.date}
-                onChange={(v) => setField("date", v)}
-                error={errors.date}
-              />
-            </div>
-            <div>
-              <TypeToggle
-                label="Type"
-                choices={TYPES}
-                value={form.type}
-                onChange={(v) =>
-                  setForm((prev) => (prev ? withType(prev, v) : prev))
-                }
-              />
-            </div>
-
-            <div>
-              <FieldLabel htmlFor="category">Category</FieldLabel>
-              <SelectInput
-                id="category"
-                value={form.category}
-                onChange={(v) => setField("category", v as Category)}
-                options={categoriesFor(form.type)}
-                error={errors.category}
-              />
-            </div>
-            <div>
-              <FieldLabel htmlFor="amount">Amount</FieldLabel>
-              <TextInput
-                id="amount"
-                type="number"
-                step="0.01"
-                min="0"
-                value={form.amount}
-                onChange={(v) => setField("amount", v)}
-                error={errors.amount}
-              />
-            </div>
-            <div>
-              <FieldLabel htmlFor="payment-method">Payment method</FieldLabel>
-              <SelectInput
-                id="payment-method"
-                value={form.paymentMethod}
-                onChange={(v) => setField("paymentMethod", v as PaymentMethod)}
-                options={PAYMENT_METHODS}
-              />
-            </div>
-          </div>
+          <TransactionFields form={form} errors={errors} onChange={setForm} />
 
           <Modal
             isOpen={isEditOpen}
@@ -294,9 +218,9 @@ export default function TransactionDetail() {
         </form>
       ) : (
         <>
-          <TextLink onClick={() => navigate(-1)} className="mb-4">
+          <TextLink to={back.path} className="mb-4">
             <ArrowLeft size={16} aria-hidden="true" />
-            Back
+            {back.label}
           </TextLink>
           <div className="flex items-center justify-between">
             <h1
@@ -356,6 +280,18 @@ export default function TransactionDetail() {
               <FieldLabel>Payment method</FieldLabel>
               {paymentMethodLabel(transaction.paymentMethod)}
             </div>
+            {transaction.fromBill && (
+              <div>
+                <FieldLabel>Source</FieldLabel>
+                Paid from a bill
+              </div>
+            )}
+            {transaction.note && (
+              <div className="break-words sm:col-span-2">
+                <FieldLabel>Note</FieldLabel>
+                {transaction.note}
+              </div>
+            )}
           </div>
 
           <div className="mt-10 flex items-center justify-end">
