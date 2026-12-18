@@ -70,7 +70,7 @@ describe("App navigation", () => {
     },
   );
 
-  it.each(["/add", "/transaction/missing"])(
+  it.each(["/transactions/new", "/transactions/missing"])(
     "marks Transactions as the current section on %s",
     async (path) => {
       await renderAt(path);
@@ -105,10 +105,7 @@ describe("App navigation", () => {
     }
   });
 
-  it.each([
-    ["/transactions", "Transactions"],
-    ["/bills", "Bills"],
-  ])("renders the %s placeholder page", async (path, title) => {
+  it.each([["/bills", "Bills"]])("renders the %s placeholder page", async (path, title) => {
     await renderAt(path);
 
     expect(screen.getByRole("heading", { level: 1, name: title })).toBeTruthy();
@@ -136,6 +133,15 @@ describe("App navigation", () => {
   it.each([
     ["/add", "Add Transaction"],
     ["/transaction/missing", "View Transaction"],
+  ])("sends the old address %s to its new one", async (path, title) => {
+    await renderAt(path);
+
+    expect(screen.getByText(title)).toBeTruthy();
+  });
+
+  it.each([
+    ["/transactions/new", "Add Transaction"],
+    ["/transactions/missing", "View Transaction"],
   ])("titles the phone folder tab on %s", async (path, title) => {
     await renderAt(path);
 
