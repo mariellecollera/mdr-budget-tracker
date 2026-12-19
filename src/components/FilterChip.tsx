@@ -58,7 +58,7 @@ export default function FilterChip({
   }, [isOpen, wide]);
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className="shrink-0 whitespace-nowrap md:relative">
       <div
         className="inline-flex items-center rounded-full text-sm"
         style={{
@@ -85,18 +85,17 @@ export default function FilterChip({
           ref={trigger}
           type="button"
           onClick={() => setIsOpen((open) => !open)}
+          aria-label={isOn ? `${label}: ${value}` : undefined}
           aria-haspopup="dialog"
           aria-expanded={isOpen}
           aria-controls={isOpen ? panelId : undefined}
           className={`flex items-center gap-1.5 rounded-full py-2 pr-3 hover:opacity-70 ${isOn ? "pl-1" : "pl-3"}`}
         >
           {!isOn && <Plus size={14} aria-hidden="true" />}
-          <span>{label}</span>
-          {isOn && (
-            <>
-              <span aria-hidden="true">|</span>
-              <span className="font-semibold">{value}</span>
-            </>
+          {isOn ? (
+            <span className="font-semibold">{value}</span>
+          ) : (
+            <span>{label}</span>
           )}
           <ChevronDown size={14} aria-hidden="true" />
         </button>
@@ -107,7 +106,7 @@ export default function FilterChip({
           id={panelId}
           role="dialog"
           aria-label={`Filter by ${label.toLowerCase()}`}
-          className={`absolute z-20 mt-2 w-[264px] rounded-2xl p-3 ${wide ? "md:w-[480px]" : ""} ${alignRight ? "right-0" : "left-0"}`}
+          className={`absolute top-full left-0 z-20 mt-2 w-[264px] rounded-2xl p-3 whitespace-normal ${wide ? "md:w-[480px]" : ""} ${alignRight ? "md:right-0 md:left-auto" : ""}`}
           style={{
             maxWidth: "calc(100vw - 2rem)",
             backgroundColor: "var(--color-bg-card)",
