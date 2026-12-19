@@ -10,6 +10,6 @@ export function useReturnTo(): { path: string; label: string } {
   const path = known ? from : "/transactions";
   return {
     path,
-    label: path === "/" ? "Back to Dashboard" : "Back to Transactions",
+    label: path === "/" ? "Back to Home" : "Back to Transactions",
   };
 }
