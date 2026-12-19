@@ -11,8 +11,9 @@ import SearchBar from "../../components/SearchBar";
 import Skeleton from "../../components/Skeleton";
 import TransactionCard from "../../components/TransactionCard";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
+import { FieldLabel, TextInput } from "../../components/FormField";
 import { CATEGORY_NAMES, categoriesFor } from "../../lib/categories";
-import { formatDateGroup, todayISO } from "../../lib/format";
+import { formatDateGroup, isPlausibleDate, todayISO } from "../../lib/format";
 import {
   isPaymentMethod,
   PAYMENT_METHODS,
@@ -63,33 +64,51 @@ function groupByDate(transactions: Transaction[]) {
   return groups;
 }
 
+/**
+ * A date that is only passed on once it is a whole date. The field reports
+ * every year it passes while someone types one (0002, 0020, ...), and keeping
+ * each of those would redraw the list under their fingers.
+ */
 function DateField({
+  id,
   label,
   value,
+  min,
+  max,
   onChange,
 }: {
+  id: string;
   label: string;
   value: string;
+  min?: string;
+  max?: string;
   onChange: (value: string) => void;
 }) {
+  const [draft, setDraft] = useState(value);
+  // Follow the address when something else changes it.
+  const [kept, setKept] = useState(value);
+  if (value !== kept) {
+    setKept(value);
+    setDraft(value);
+  }
+
+  function handleChange(next: string) {
+    setDraft(next);
+    if (next === "" || isPlausibleDate(next)) onChange(next);
+  }
+
   return (
-    <label
-      className="flex flex-col gap-1 text-sm"
-      style={{ color: "var(--color-text-primary)" }}
-    >
-      {label}
-      <input
+    <div>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <TextInput
+        id={id}
         type="date"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="rounded-xl px-3 py-2 text-sm"
-        style={{
-          border: "1.5px solid var(--color-border)",
-          color: "var(--color-text-primary)",
-          backgroundColor: "var(--color-bg-card)",
-        }}
+        value={draft}
+        min={min}
+        max={max}
+        onChange={handleChange}
       />
-    </label>
+    </div>
   );
 }
 
@@ -128,15 +147,23 @@ export default function Transactions() {
   const query = toQuery(filters, categories.data ?? [], today);
   const transactions = useTransactionsQuery(query);
   const total = useTransactionCountQuery(query);
-  const isFiltered = Object.values(query).some((value) => value !== undefined);
+  // The type tabs are a view, not a filter to clear: only the search and the
+  // chips count.
+  const hasFilters = Boolean(
+    text ||
+      filters.category ||
+      isPaymentMethod(filters.method) ||
+      filters.range !== "all",
+  );
 
   const categoryNames = filters.type
     ? categoriesFor(filters.type)
     : CATEGORY_NAMES;
 
+  /** Empties the search and the chips, staying on the current type tab. */
   function clear() {
     setText("");
-    setParams({}, { replace: true });
+    setParams(filters.type ? { type: filters.type } : {}, { replace: true });
   }
 
   function renderList() {
@@ -158,7 +185,8 @@ export default function Transactions() {
       );
     }
     if (transactions.data.length === 0) {
-      return isFiltered ? (
+      const kind = filters.type.toLowerCase();
+      return hasFilters ? (
         <EmptyState
           icon={Search}
           title="No matching transactions"
@@ -171,8 +199,8 @@ export default function Transactions() {
       ) : (
         <EmptyState
           icon={ArrowLeftRight}
-          title="No transactions yet"
-          body="Use + Add Transaction to log your first income or expense."
+          title={kind ? `No ${kind} transactions yet` : "No transactions yet"}
+          body={`Use + Add Transaction to log your first ${kind || "income or expense"}.`}
         />
       );
     }
@@ -220,7 +248,7 @@ export default function Transactions() {
     <Layout variant="panel">
       <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1
-          className="font-display text-lg"
+          className="font-display text-lg font-bold"
           style={{ color: "var(--color-text-primary)" }}
         >
           All Transactions
@@ -332,13 +360,17 @@ export default function Transactions() {
               {filters.range === "custom" && (
                 <div className="mt-2 flex flex-col gap-2 px-2">
                   <DateField
+                    id="filter-from"
                     label="From"
                     value={filters.from}
+                    max={filters.to || undefined}
                     onChange={(from) => update({ from })}
                   />
                   <DateField
+                    id="filter-to"
                     label="To"
                     value={filters.to}
+                    min={filters.from || undefined}
                     onChange={(to) => update({ to })}
                   />
                 </div>
@@ -347,7 +379,7 @@ export default function Transactions() {
           )}
         </FilterChip>
 
-        {(isFiltered || text) && (
+        {hasFilters && (
           <button
             type="button"
             onClick={clear}
