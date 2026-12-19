@@ -23,6 +23,13 @@ describe("readFilters and writeFilters", () => {
     expect(writeFilters(read("")).toString()).toBe("");
   });
 
+  it("ignores a date that is only part of one", () => {
+    expect(read("range=custom&from=0002-01-10&to=2026-01-31")).toMatchObject({
+      from: "",
+      to: "2026-01-31",
+    });
+  });
+
   it("ignores values that aren't choices", () => {
     expect(read("type=Gift&range=decade&from=yesterday")).toMatchObject({
       type: "",
