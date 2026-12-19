@@ -1,4 +1,5 @@
 import { isCategoryFor } from "../../lib/categories";
+import { isPlausibleDate } from "../../lib/format";
 import type {
   Category,
   PaymentMethod,
@@ -73,6 +74,7 @@ export function parseForm(
   if (name) errors.name = name;
   if (amount) errors.amount = amount;
   if (!form.date) errors.date = "Enter a date";
+  else if (!isPlausibleDate(form.date)) errors.date = "Enter a valid date";
   if (form.category === "") errors.category = "Pick a category";
   if (form.note.trim().length > MAX_NOTE_LENGTH) {
     errors.note = `Notes can be up to ${MAX_NOTE_LENGTH} characters`;
