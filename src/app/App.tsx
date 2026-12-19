@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import LoginPage from "../features/auth/LoginPage";
 import PublicOnly from "../features/auth/PublicOnly";
 import RequireAuth from "../features/auth/RequireAuth";
@@ -12,6 +12,12 @@ import AddTransaction from "../features/transactions/AddTransaction";
 import TransactionDetail from "../features/transactions/TransactionDetail";
 import Transactions from "../features/transactions/Transactions";
 import AppShell from "./AppShell";
+
+/** Sends an old address on; without `to`, it keeps the transaction's id. */
+function Moved({ to }: { to?: string }) {
+  const { id = "" } = useParams();
+  return <Navigate to={to ?? `/transactions/${id}`} replace />;
+}
 
 export default function App() {
   return (
@@ -29,8 +35,11 @@ export default function App() {
           <Route path="/bills" element={<Bills />} />
           <Route path="/summary" element={<Summary />} />
           <Route path="/account" element={<Account />} />
-          <Route path="/add" element={<AddTransaction />} />
-          <Route path="/transaction/:id" element={<TransactionDetail />} />
+          <Route path="/transactions/new" element={<AddTransaction />} />
+          <Route path="/transactions/:id" element={<TransactionDetail />} />
+          {/* The addresses these pages had before. */}
+          <Route path="/add" element={<Moved to="/transactions/new" />} />
+          <Route path="/transaction/:id" element={<Moved />} />
           {/* Unknown paths keep the navigation; the 404 page comes later. */}
           <Route path="*" element={null} />
         </Route>

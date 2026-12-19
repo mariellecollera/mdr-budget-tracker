@@ -161,7 +161,7 @@ export default function Dashboard() {
             Transactions
           </h2>
         </div>
-        <Link to="/add">
+        <Link to="/transactions/new" state={{ from: "/" }}>
           <Button variant="primary">+ Add Transaction</Button>
         </Link>
       </div>

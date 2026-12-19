@@ -34,9 +34,9 @@ function renderAdd({ demo }: { demo: boolean }) {
   renderApp(
     <Routes>
       <Route path="/" element={<p>Dashboard screen</p>} />
-      <Route path="/add" element={<AddTransaction />} />
+      <Route path="/transactions/new" element={<AddTransaction />} />
     </Routes>,
-    "/add",
+    "/transactions/new",
   );
 }
 

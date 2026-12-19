@@ -19,7 +19,11 @@ export interface Transaction {
   category: Category;
   amount: number;
   paymentMethod: PaymentMethod;
+  /** Empty when there is none. */
+  note: string;
+  /** Recorded by paying a bill. */
+  fromBill: boolean;
 }
 
-/** What the form submits; the hook assigns the id. */
-export type TransactionInput = Omit<Transaction, "id">;
+/** What the form submits; the database assigns the rest. */
+export type TransactionInput = Omit<Transaction, "id" | "fromBill">;

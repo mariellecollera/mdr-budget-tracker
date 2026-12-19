@@ -20,6 +20,16 @@ export function FieldLabel({
   );
 }
 
+/** Opens the browser's calendar, or just focuses the field without one. */
+function openPicker(input: HTMLInputElement | null) {
+  if (!input) return;
+  try {
+    input.showPicker();
+  } catch {
+    input.focus();
+  }
+}
+
 interface TextInputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value"> {
   value: string;
@@ -60,6 +70,8 @@ export function TextInput({
           onChange={onChange ? (e) => onChange(e.target.value) : undefined}
           placeholder={placeholder}
           readOnly={readOnly}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
           className={`w-full rounded-xl px-4 py-3 text-sm outline-none disabled:opacity-60 ${isDate ? "pl-11" : ""} ${isCurrency ? "pl-8" : ""}`}
           style={{
             border: `1.5px solid ${error ? "var(--color-expense-text)" : "var(--color-border)"}`,
@@ -73,7 +85,7 @@ export function TextInput({
         {isDate && !readOnly && (
           <button
             type="button"
-            onClick={() => inputRef.current?.showPicker()}
+            onClick={() => openPicker(inputRef.current)}
             aria-label="Open calendar"
             className="absolute left-3 top-1/2 z-10 -translate-y-1/2 rounded p-1 transition-opacity hover:opacity-70"
           >
@@ -86,6 +98,7 @@ export function TextInput({
       </div>
       {error && (
         <p
+          id={`${id}-error`}
           className="mt-1 text-xs font-medium"
           style={{ color: "var(--color-expense-text)" }}
         >
@@ -121,6 +134,8 @@ export function SelectInput({
           id={id}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
           className="w-full appearance-none rounded-xl px-4 py-3 text-sm outline-none"
           style={{
             border: `1.5px solid ${error ? "var(--color-expense-text)" : "var(--color-border)"}`,
@@ -151,6 +166,7 @@ export function SelectInput({
       </div>
       {error && (
         <p
+          id={`${id}-error`}
           className="mt-1 text-xs font-medium"
           style={{ color: "var(--color-expense-text)" }}
         >

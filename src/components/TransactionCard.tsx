@@ -1,5 +1,6 @@
+import { Receipt } from "lucide-react";
 import { memo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import Badge from "./Badge";
 import type { Transaction } from "../types";
 import { formatCurrency, formatDisplayDate } from "../lib/format";
@@ -7,22 +8,23 @@ import {
   CATEGORY_BADGE_BACKGROUNDS,
   CATEGORY_COLORS,
 } from "../lib/categories";
+import { paymentMethodLabel } from "../lib/paymentMethods";
 
 /**
- * Performance note: Dashboard re-renders on every keystroke in the search
- * box and on every filter change. Without memoization, all N transaction
- * cards would re-render each time even though their own data hasn't
- * changed. Wrapping this in React.memo means a card only re-renders when
- * its own `transaction` prop actually changes (e.g. after an edit),
- * regardless of how many times the parent Dashboard re-renders.
+ * One transaction in a list, linking to its page. Memoized so typing in a
+ * search box doesn't redraw every card.
  */
 function TransactionCard({ transaction }: { transaction: Transaction }) {
+  const { pathname, search } = useLocation();
   const isExpense = transaction.type === "Expense";
+  const method = transaction.paymentMethod;
 
   return (
     <Link
-      to={`/transaction/${transaction.id}`}
-      className="flex items-center justify-between rounded-2xl px-5 py-4 transition-transform hover:-translate-y-0.5"
+      to={`/transactions/${transaction.id}`}
+      // So the next page can come back to this list, filters and all.
+      state={{ from: `${pathname}${search}` }}
+      className="flex items-center justify-between gap-3 rounded-2xl px-5 py-4 transition-transform hover:-translate-y-0.5"
       style={{
         border: "1.5px solid var(--color-border)",
         backgroundColor: "var(--color-transaction-card-bg)",
@@ -30,14 +32,23 @@ function TransactionCard({ transaction }: { transaction: Transaction }) {
     >
       <div className="min-w-0">
         <p
-          className="truncate font-display text-sm font-bold"
+          className="flex items-center gap-1 font-display text-sm font-bold"
           style={{ color: "var(--color-text-primary)" }}
         >
-          {transaction.name}
+          <span className="truncate">{transaction.name}</span>
+          {transaction.fromBill && (
+            <Receipt
+              size={16}
+              className="shrink-0"
+              role="img"
+              aria-label="Paid from a bill"
+            />
+          )}
         </p>
-        <div className="mt-2 flex items-center gap-2">
+        {/* Phones put the date on its own line, above the badges. */}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
           <span
-            className="text-xs"
+            className="basis-full text-xs sm:basis-auto"
             style={{ color: "var(--color-text-secondary)" }}
           >
             {formatDisplayDate(transaction.date)}
@@ -48,11 +59,17 @@ function TransactionCard({ transaction }: { transaction: Transaction }) {
           >
             {transaction.category}
           </Badge>
+          <Badge
+            color={`var(--payment-${method})`}
+            backgroundColor={`var(--payment-${method}-bg)`}
+          >
+            {paymentMethodLabel(method)}
+          </Badge>
         </div>
       </div>
 
       <div
-        className="ml-4 shrink-0 rounded-lg px-4 py-2 text-right text-sm sm:text-base font-bold"
+        className="shrink-0 rounded-lg px-3 py-1.5 text-right text-sm font-bold sm:text-base"
         style={{
           backgroundColor: isExpense
             ? "var(--color-expense-bg)"
