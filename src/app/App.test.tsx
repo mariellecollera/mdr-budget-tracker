@@ -93,10 +93,8 @@ describe("App navigation", () => {
     await renderAt("/");
     const { tabs, bottom } = navs();
 
-    for (const [nav, names] of [
-      [tabs, ["Dashboard", "Transactions", "Bills", "Summary"]],
-      [bottom, ["Home", "Activity", "Bills", "Summary"]],
-    ] as const) {
+    const names = ["Home", "Transactions", "Bills", "Summary"];
+    for (const nav of [tabs, bottom]) {
       expect(within(nav).getAllByRole("link")).toHaveLength(5);
       for (const name of [...names, ACCOUNT_NAME]) {
         expect(within(nav).getByRole("link", { name })).toBeTruthy();

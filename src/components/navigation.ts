@@ -1,45 +1,38 @@
-import { ArrowLeftRight, ChartLine, LayoutDashboard, Receipt } from "lucide-react";
+import { ArrowLeftRight, ChartLine, House, Receipt } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { matchPath } from "react-router-dom";
 
 export interface NavItem {
   to: string;
-  /** Folder tab label, also used as the page title on phones. */
+  /** Shown on the folder tab, the phone page title and the bottom nav. */
   label: string;
-  /** Bottom nav label on phones. */
-  shortLabel: string;
   /** Omitted for the Account item, which shows the user's avatar instead. */
   icon?: LucideIcon;
 }
 
 const DASHBOARD: NavItem = {
   to: "/",
-  label: "Dashboard",
-  shortLabel: "Home",
-  icon: LayoutDashboard,
+  label: "Home",
+  icon: House,
 };
 const TRANSACTIONS: NavItem = {
   to: "/transactions",
   label: "Transactions",
-  shortLabel: "Activity",
   icon: ArrowLeftRight,
 };
 const BILLS: NavItem = {
   to: "/bills",
   label: "Bills",
-  shortLabel: "Bills",
   icon: Receipt,
 };
 const SUMMARY: NavItem = {
   to: "/summary",
   label: "Summary",
-  shortLabel: "Summary",
   icon: ChartLine,
 };
 const ACCOUNT: NavItem = {
   to: "/account",
   label: "Account",
-  shortLabel: "Account",
 };
 
 export const NAV_ITEMS = [DASHBOARD, TRANSACTIONS, BILLS, SUMMARY, ACCOUNT];
