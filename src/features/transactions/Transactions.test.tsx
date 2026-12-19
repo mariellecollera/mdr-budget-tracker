@@ -100,7 +100,7 @@ describe("Transactions", () => {
     expect(location()).toBe("/transactions?category=Food");
   });
 
-  it("clears every filter, including the search and type", async () => {
+  it("clears the search and chips but stays on the tab", async () => {
     const { location } = renderList(
       undefined,
       "/transactions?q=lun&type=Expense&method=bdo",
@@ -109,7 +109,7 @@ describe("Transactions", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
 
-    expect(location()).toBe("/transactions");
+    expect(location()).toBe("/transactions?type=Expense");
     expect(
       (screen.getByLabelText("Search transactions") as HTMLInputElement).value,
     ).toBe("");
@@ -172,8 +172,79 @@ describe("Transactions", () => {
     expect((screen.getByLabelText("From") as HTMLInputElement).value).toBe("2026-01-01");
   });
 
+  describe("custom dates", () => {
+    async function openCustomDates() {
+      const view = renderList(undefined, "/transactions?range=custom");
+      await screen.findByText("Lunch");
+      fireEvent.click(screen.getByRole("button", { name: /^Date/ }));
+      return {
+        ...view,
+        from: screen.getByLabelText("From") as HTMLInputElement,
+      };
+    }
+
+    it("waits for a whole date while it is being typed", async () => {
+      const { location, from } = await openCustomDates();
+
+      // A date field passes through years like 0002 on its way to 2026.
+      fireEvent.change(from, { target: { value: "0002-10-01" } });
+
+      expect(location()).toBe("/transactions?range=custom");
+      expect(from.value).toBe("0002-10-01");
+
+      fireEvent.change(from, { target: { value: "2026-10-01" } });
+
+      expect(location()).toBe("/transactions?range=custom&from=2026-10-01");
+    });
+
+    it("clears a date from the address when it is emptied", async () => {
+      const { location, from } = await openCustomDates();
+      fireEvent.change(from, { target: { value: "2026-10-01" } });
+
+      fireEvent.change(from, { target: { value: "" } });
+
+      expect(location()).toBe("/transactions?range=custom");
+    });
+
+    it("opens the calendar from the icon", async () => {
+      const showPicker = vi.fn();
+      HTMLInputElement.prototype.showPicker = showPicker;
+      await openCustomDates();
+
+      fireEvent.click(screen.getAllByRole("button", { name: "Open calendar" })[0]);
+
+      expect(showPicker).toHaveBeenCalledOnce();
+      Reflect.deleteProperty(HTMLInputElement.prototype, "showPicker");
+    });
+
+    it("keeps To from being earlier than From", async () => {
+      const { from } = await openCustomDates();
+      fireEvent.change(from, { target: { value: "2026-10-01" } });
+
+      expect((screen.getByLabelText("To") as HTMLInputElement).min).toBe("2026-10-01");
+    });
+  });
+
+  it("does not offer to clear anything for a type tab alone", async () => {
+    renderList();
+    await screen.findByText("Lunch");
+
+    fireEvent.click(screen.getByRole("button", { name: "Income" }));
+
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  });
+
+  it("says when a type has no transactions", async () => {
+    renderList([], "/transactions?type=Income");
+
+    expect(
+      await screen.findByText("No income transactions yet"),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  });
+
   it("offers to clear filters that match nothing", async () => {
-    const { location } = renderList([], "/transactions?type=Income");
+    const { location } = renderList([], "/transactions?method=bdo");
 
     // The empty state offers the same button as the filter row.
     const buttons = await screen.findAllByRole("button", { name: "Clear filters" });
