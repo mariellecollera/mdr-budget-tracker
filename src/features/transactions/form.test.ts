@@ -34,6 +34,8 @@ describe("parseForm", () => {
     ["amount", "10000000000", "Enter an amount below ₱10,000,000,000"],
     ["amount", "1.005", "Use at most 2 decimal places"],
     ["date", "", "Enter a date"],
+    ["date", "0002-01-10", "Enter a valid date"],
+    ["date", "2026-02-30", "Enter a valid date"],
     ["category", "", "Pick a category"],
     ["note", "x".repeat(201), "Notes can be up to 200 characters"],
   ])("rejects the %s %j", (field, value, message) => {
