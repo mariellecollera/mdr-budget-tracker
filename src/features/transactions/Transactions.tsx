@@ -7,6 +7,7 @@ import EmptyState from "../../components/EmptyState";
 import ErrorState from "../../components/ErrorState";
 import FilterChip from "../../components/FilterChip";
 import Layout from "../../components/Layout";
+import ScrollRow from "../../components/ScrollRow";
 import SearchBar from "../../components/SearchBar";
 import Skeleton from "../../components/Skeleton";
 import TransactionCard from "../../components/TransactionCard";
@@ -304,99 +305,101 @@ export default function Transactions() {
         <SearchBar id="search-transactions" value={text} onChange={setText} />
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <FilterChip
-          label="Category"
-          value={filters.category || undefined}
-          onClear={() => update({ category: "" })}
-        >
-          {(close) => (
-            <FilterOptions
-              legend="Category"
-              value={filters.category}
-              options={[
-                { value: "", label: "All categories" },
-                ...categoryNames.map((name) => ({ value: name, label: name })),
-              ]}
-              onPick={(category) => {
-                update({ category });
-                close();
-              }}
-            />
-          )}
-        </FilterChip>
-        <FilterChip
-          label="Method"
-          value={
-            isPaymentMethod(filters.method)
-              ? paymentMethodLabel(filters.method)
-              : undefined
-          }
-          onClear={() => update({ method: "" })}
-        >
-          {(close) => (
-            <FilterOptions
-              legend="Payment method"
-              value={filters.method}
-              options={METHOD_OPTIONS}
-              onPick={(method) => {
-                update({ method });
-                close();
-              }}
-            />
-          )}
-        </FilterChip>
-        <FilterChip
-          label="Date"
-          value={rangeLabel(filters)}
-          onClear={() => update({ range: "all" })}
-          wide={filters.range === "custom"}
-        >
-          {(close) => (
-            // A custom range sits beside the choices on desktop.
-            <div className="flex flex-col gap-3 md:flex-row">
-              <div className="md:flex-1">
-                <FilterOptions
-                  legend="Date"
-                  value={filters.range}
-                  options={RANGE_OPTIONS}
-                  onPick={(range) => {
-                    update({ range: range as DateRange });
-                    // Custom still needs its dates.
-                    if (range !== "custom") close();
-                  }}
-                />
-              </div>
-              {filters.range === "custom" && (
-                <div
-                  className="flex flex-col gap-3 px-2 md:flex-1 md:border-l md:pl-4"
-                  style={{ borderColor: "var(--color-border-soft)" }}
-                >
-                  <DateField
-                    id="filter-from"
-                    label="From"
-                    value={filters.from}
-                    max={filters.to || undefined}
-                    onChange={(from) => update({ from })}
-                  />
-                  <DateField
-                    id="filter-to"
-                    label="To"
-                    value={filters.to}
-                    min={filters.from || undefined}
-                    onChange={(to) => update({ to })}
+      <div className="mt-3 flex flex-col gap-2 md:flex-row md:items-center">
+        <ScrollRow>
+          <FilterChip
+            label="Category"
+            value={filters.category || undefined}
+            onClear={() => update({ category: "" })}
+          >
+            {(close) => (
+              <FilterOptions
+                legend="Category"
+                value={filters.category}
+                options={[
+                  { value: "", label: "All categories" },
+                  ...categoryNames.map((name) => ({ value: name, label: name })),
+                ]}
+                onPick={(category) => {
+                  update({ category });
+                  close();
+                }}
+              />
+            )}
+          </FilterChip>
+          <FilterChip
+            label="Method"
+            value={
+              isPaymentMethod(filters.method)
+                ? paymentMethodLabel(filters.method)
+                : undefined
+            }
+            onClear={() => update({ method: "" })}
+          >
+            {(close) => (
+              <FilterOptions
+                legend="Payment method"
+                value={filters.method}
+                options={METHOD_OPTIONS}
+                onPick={(method) => {
+                  update({ method });
+                  close();
+                }}
+              />
+            )}
+          </FilterChip>
+          <FilterChip
+            label="Date"
+            value={rangeLabel(filters, today)}
+            onClear={() => update({ range: "all" })}
+            wide={filters.range === "custom"}
+          >
+            {(close) => (
+              // A custom range sits beside the choices on desktop.
+              <div className="flex flex-col gap-3 md:flex-row">
+                <div className="md:flex-1">
+                  <FilterOptions
+                    legend="Date"
+                    value={filters.range}
+                    options={RANGE_OPTIONS}
+                    onPick={(range) => {
+                      update({ range: range as DateRange });
+                      // Custom still needs its dates.
+                      if (range !== "custom") close();
+                    }}
                   />
                 </div>
-              )}
-            </div>
-          )}
-        </FilterChip>
+                {filters.range === "custom" && (
+                  <div
+                    className="flex flex-col gap-3 px-2 md:flex-1 md:border-l md:pl-4"
+                    style={{ borderColor: "var(--color-border-soft)" }}
+                  >
+                    <DateField
+                      id="filter-from"
+                      label="From"
+                      value={filters.from}
+                      max={filters.to || undefined}
+                      onChange={(from) => update({ from })}
+                    />
+                    <DateField
+                      id="filter-to"
+                      label="To"
+                      value={filters.to}
+                      min={filters.from || undefined}
+                      onChange={(to) => update({ to })}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </FilterChip>
+        </ScrollRow>
 
         {hasFilters && (
           <button
             type="button"
             onClick={clear}
-            className="ml-auto flex items-center gap-1 text-sm hover:opacity-70"
+            className="ml-auto flex shrink-0 items-center gap-1 text-sm hover:opacity-70"
             style={{ color: "var(--color-text-secondary)" }}
           >
             <X size={14} aria-hidden="true" />
