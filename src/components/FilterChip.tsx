@@ -3,6 +3,9 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useClickOutside } from "../hooks/useClickOutside";
 
 const PANEL_WIDTH = 264;
+/** For a panel with two columns, from the desktop breakpoint up. */
+const WIDE_PANEL_WIDTH = 480;
+const DESKTOP = 768;
 
 interface FilterChipProps {
   /** What the filter is about, such as "Category". */
@@ -11,6 +14,8 @@ interface FilterChipProps {
   value?: string;
   /** Turns the filter off. Only offered while it is on. */
   onClear: () => void;
+  /** Gives the panel room for two columns on desktop. */
+  wide?: boolean;
   /** The choices, shown in a panel. Call `close` once a choice is final. */
   children: (close: () => void) => ReactNode;
 }
@@ -23,6 +28,7 @@ export default function FilterChip({
   label,
   value,
   onClear,
+  wide = false,
   children,
 }: FilterChipProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -38,7 +44,9 @@ export default function FilterChip({
     if (!isOpen) return;
     // A chip near the right edge opens its panel leftward, to stay on screen.
     const left = root.current?.getBoundingClientRect().left ?? 0;
-    setAlignRight(left + PANEL_WIDTH > window.innerWidth - 12);
+    const width =
+      wide && window.innerWidth >= DESKTOP ? WIDE_PANEL_WIDTH : PANEL_WIDTH;
+    setAlignRight(left + width > window.innerWidth - 12);
 
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
@@ -47,7 +55,7 @@ export default function FilterChip({
     }
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [isOpen]);
+  }, [isOpen, wide]);
 
   return (
     <div ref={root} className="relative">
@@ -99,9 +107,8 @@ export default function FilterChip({
           id={panelId}
           role="dialog"
           aria-label={`Filter by ${label.toLowerCase()}`}
-          className={`absolute z-20 mt-2 rounded-2xl p-3 ${alignRight ? "right-0" : "left-0"}`}
+          className={`absolute z-20 mt-2 w-[264px] rounded-2xl p-3 ${wide ? "md:w-[480px]" : ""} ${alignRight ? "right-0" : "left-0"}`}
           style={{
-            width: PANEL_WIDTH,
             maxWidth: "calc(100vw - 2rem)",
             backgroundColor: "var(--color-bg-card)",
             border: "1.5px solid var(--color-border)",
