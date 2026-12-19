@@ -66,14 +66,13 @@ describe("rangeLabel", () => {
     ["", undefined],
     ["range=month", "This month"],
     ["range=last-month", "Last month"],
-    ["range=custom", "Custom range"],
-    ["range=custom&from=2026-01-05", "From Jan 5, 2026"],
-    ["range=custom&to=2026-01-31", "Until Jan 31, 2026"],
-    [
-      "range=custom&from=2026-01-05&to=2026-01-31",
-      "Jan 5, 2026 \u2013 Jan 31, 2026",
-    ],
+    ["range=custom", "Custom"],
+    ["range=custom&from=2026-01-05", "From Jan 5"],
+    ["range=custom&to=2026-01-31", "Until Jan 31"],
+    ["range=custom&from=2026-01-05&to=2026-01-31", "Jan 5 \u2013 Jan 31"],
+    // Another year is worth saying.
+    ["range=custom&from=2025-12-01&to=2026-01-31", "Dec 1, 2025 \u2013 Jan 31"],
   ])("says %j", (address, label) => {
-    expect(rangeLabel(read(address))).toBe(label);
+    expect(rangeLabel(read(address), "2026-03-31")).toBe(label);
   });
 });
