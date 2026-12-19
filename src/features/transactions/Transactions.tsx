@@ -11,7 +11,7 @@ import SearchBar from "../../components/SearchBar";
 import Skeleton from "../../components/Skeleton";
 import TransactionCard from "../../components/TransactionCard";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
-import { FieldLabel, TextInput } from "../../components/FormField";
+import { TextInput } from "../../components/FormField";
 import { CATEGORY_NAMES, categoriesFor } from "../../lib/categories";
 import { formatDateGroup, isPlausibleDate, todayISO } from "../../lib/format";
 import {
@@ -99,7 +99,13 @@ function DateField({
 
   return (
     <div>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <label
+        htmlFor={id}
+        className="mb-1 block text-sm"
+        style={{ color: "var(--color-text-primary)" }}
+      >
+        {label}
+      </label>
       <TextInput
         id={id}
         type="date"
@@ -344,21 +350,28 @@ export default function Transactions() {
           label="Date"
           value={rangeLabel(filters)}
           onClear={() => update({ range: "all" })}
+          wide={filters.range === "custom"}
         >
           {(close) => (
-            <>
-              <FilterOptions
-                legend="Date"
-                value={filters.range}
-                options={RANGE_OPTIONS}
-                onPick={(range) => {
-                  update({ range: range as DateRange });
-                  // Custom still needs its dates.
-                  if (range !== "custom") close();
-                }}
-              />
+            // A custom range sits beside the choices on desktop.
+            <div className="flex flex-col gap-3 md:flex-row">
+              <div className="md:flex-1">
+                <FilterOptions
+                  legend="Date"
+                  value={filters.range}
+                  options={RANGE_OPTIONS}
+                  onPick={(range) => {
+                    update({ range: range as DateRange });
+                    // Custom still needs its dates.
+                    if (range !== "custom") close();
+                  }}
+                />
+              </div>
               {filters.range === "custom" && (
-                <div className="mt-2 flex flex-col gap-2 px-2">
+                <div
+                  className="flex flex-col gap-3 px-2 md:flex-1 md:border-l md:pl-4"
+                  style={{ borderColor: "var(--color-border-soft)" }}
+                >
                   <DateField
                     id="filter-from"
                     label="From"
@@ -375,7 +388,7 @@ export default function Transactions() {
                   />
                 </div>
               )}
-            </>
+            </div>
           )}
         </FilterChip>
 
