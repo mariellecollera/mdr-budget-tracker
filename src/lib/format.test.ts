@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   endOfMonth,
   formatDateGroup,
+  isPlausibleDate,
   endOfWeek,
   formatCurrency,
   isWithinRange,
@@ -75,5 +76,25 @@ describe("formatDateGroup", () => {
     ["2024-03-05", "Mar 5, 2024"],
   ])("labels %s", (date, label) => {
     expect(formatDateGroup(date, "2026-01-01")).toBe(label);
+  });
+});
+
+describe("isPlausibleDate", () => {
+  it.each([
+    ["2026-10-01", true],
+    ["1900-01-01", true],
+    ["2100-12-31", true],
+    ["2024-02-29", true],
+    // The years a date field passes while 2026 is typed.
+    ["0002-10-01", false],
+    ["0202-10-01", false],
+    ["20261-10-01", false],
+    ["2101-01-01", false],
+    ["2026-02-30", false],
+    ["2026-13-01", false],
+    ["", false],
+    ["yesterday", false],
+  ])("judges %j", (value, expected) => {
+    expect(isPlausibleDate(value)).toBe(expected);
   });
 });
