@@ -93,14 +93,23 @@ export function toQuery(
   };
 }
 
+/** "Jan 5", with the year only when it isn't this one. */
+function shortDate(iso: string, today: string): string {
+  return formatDisplayDate(iso).replace(`, ${today.slice(0, 4)}`, "");
+}
+
 /** What the date chip says, or `undefined` while dates aren't filtered. */
-export function rangeLabel(filters: ListFilters): string | undefined {
+export function rangeLabel(
+  filters: ListFilters,
+  today: string,
+): string | undefined {
   if (filters.range === "month") return "This month";
   if (filters.range === "last-month") return "Last month";
   if (filters.range !== "custom") return undefined;
-  const { from, to } = filters;
-  if (from && to) return `${formatDisplayDate(from)} \u2013 ${formatDisplayDate(to)}`;
-  if (from) return `From ${formatDisplayDate(from)}`;
-  if (to) return `Until ${formatDisplayDate(to)}`;
-  return "Custom range";
+  const from = filters.from && shortDate(filters.from, today);
+  const to = filters.to && shortDate(filters.to, today);
+  if (from && to) return `${from} \u2013 ${to}`;
+  if (from) return `From ${from}`;
+  if (to) return `Until ${to}`;
+  return "Custom";
 }
