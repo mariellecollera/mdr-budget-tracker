@@ -15,7 +15,7 @@ export default function BottomNav({ userName }: { userName: string }) {
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-40 flex h-16 px-2 pt-2.5 md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-16 px-1 pt-2.5 md:hidden"
       style={{ backgroundColor: "var(--color-bg-panel)" }}
     >
       {NAV_ITEMS.map((item) => {
@@ -41,8 +41,8 @@ export default function BottomNav({ userName }: { userName: string }) {
                 <Avatar initials={initialsOf(userName)} />
               )}
             </span>
-            <span className="text-[10px] tracking-[0.6px] uppercase">
-              {item.shortLabel}
+            <span className="text-[9px] tracking-[0.6px] uppercase">
+              {item.label}
             </span>
             {isActive && (
               <span
