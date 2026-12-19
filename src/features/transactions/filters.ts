@@ -1,6 +1,7 @@
 import {
   endOfMonth,
   formatDisplayDate,
+  isPlausibleDate,
   shiftDate,
   startOfMonth,
 } from "../../lib/format";
@@ -23,7 +24,6 @@ export interface ListFilters {
 }
 
 const RANGES: DateRange[] = ["month", "last-month", "custom"];
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Reads the address, ignoring anything that isn't a valid choice. */
 export function readFilters(params: URLSearchParams): ListFilters {
@@ -31,7 +31,7 @@ export function readFilters(params: URLSearchParams): ListFilters {
   const range = params.get("range") as DateRange | null;
   const date = (name: string) => {
     const value = params.get(name) ?? "";
-    return ISO_DATE.test(value) ? value : "";
+    return isPlausibleDate(value) ? value : "";
   };
   return {
     search: params.get("q") ?? "",
