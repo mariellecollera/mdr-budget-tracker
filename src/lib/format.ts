@@ -109,3 +109,19 @@ export function formatDateGroup(iso: string, today: string): string {
   yesterday.setDate(yesterday.getDate() - 1);
   return iso === localISO(yesterday) ? `Yesterday · ${date}` : date;
 }
+
+const FIRST_YEAR = 1900;
+const LAST_YEAR = 2100;
+
+/**
+ * True for a real calendar date from 1900 to 2100, as YYYY-MM-DD. A date field
+ * reports every year it passes while it is typed (0002, 0020, 0202, ...), and
+ * those must not be taken for the date the person means.
+ */
+export function isPlausibleDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  if (year < FIRST_YEAR || year > LAST_YEAR) return false;
+  const date = new Date(year, month - 1, day);
+  return date.getMonth() === month - 1 && date.getDate() === day;
+}
