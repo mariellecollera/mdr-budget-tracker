@@ -16,6 +16,7 @@ import {
   startOfMonth,
   todayISO,
 } from "../../lib/format";
+import { scrollToTop } from "../../lib/scroll";
 import { useCurrentUser } from "../profile/hooks";
 import { useSummaryQuery } from "../summary/hooks";
 import { useRecentTransactionsQuery } from "../transactions/hooks";
@@ -38,7 +39,12 @@ function SectionHeading({
       >
         {title}
       </h2>
-      <TextLink to={linkTo} className="shrink-0 whitespace-nowrap">
+      <TextLink
+        to={linkTo}
+        className="shrink-0 whitespace-nowrap"
+        // The next page opens at its top, not where Home was scrolled to.
+        onClick={scrollToTop}
+      >
         {/* Phones show "View all"; the full label stays for screen readers. */}
         <span aria-hidden="true" className="sm:hidden">
           View all
