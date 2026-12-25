@@ -1,5 +1,4 @@
 import { ArrowLeftRight, ArrowRight, Receipt } from "lucide-react";
-import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import Button from "../../components/Button";
 import EmptyState from "../../components/EmptyState";
@@ -34,7 +33,7 @@ function SectionHeading({
   return (
     <div className="flex items-center justify-between gap-3">
       <h2
-        className="font-display text-base font-bold sm:text-lg"
+        className="font-display text-base sm:text-lg"
         style={{ color: "var(--color-text-primary)" }}
       >
         {title}
@@ -56,18 +55,6 @@ function SectionHeading({
   );
 }
 
-/** Dashed box that holds an empty section's message. */
-function EmptyBox({ children }: { children: ReactNode }) {
-  return (
-    <div
-      className="mt-4 rounded-2xl"
-      style={{ border: "1px dashed var(--color-border-soft)" }}
-    >
-      {children}
-    </div>
-  );
-}
-
 function Balance() {
   const { data, isError, refetch } = useSummaryQuery();
 
@@ -81,7 +68,7 @@ function Balance() {
   const balance = data.income - data.expenses;
   return (
     <p
-      className="font-display text-2xl font-bold"
+      className="font-display text-2xl"
       style={{ color: currencyColor(balance) }}
     >
       {formatCurrency(balance)}
@@ -111,33 +98,28 @@ function MonthTotals() {
     { label: "Total Expenses", amount: data.expenses },
   ];
   return (
-    <div>
-      <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
-        This month
-      </p>
-      <div className="mt-3 flex flex-wrap gap-x-6 gap-y-3">
-        {totals.map(({ label, amount }) => (
-          <div key={label} className="min-w-[140px]">
-            <p
-              className="font-display text-sm"
-              style={{ color: "var(--color-text-primary)" }}
-            >
-              {label}
-            </p>
-            <p
-              className="mt-1 font-display text-base font-bold"
-              style={{ color: "var(--color-text-primary)" }}
-            >
-              {formatCurrency(amount)}
-            </p>
-          </div>
-        ))}
-      </div>
+    <div className="flex flex-wrap gap-x-6 gap-y-3">
+      {totals.map(({ label, amount }) => (
+        <div key={label} className="min-w-[140px]">
+          <p
+            className="font-display text-sm"
+            style={{ color: "var(--color-text-primary)" }}
+          >
+            {label}
+          </p>
+          <p
+            className="mt-1 font-display text-base"
+            style={{ color: "var(--color-text-primary)" }}
+          >
+            {formatCurrency(amount)}
+          </p>
+        </div>
+      ))}
     </div>
   );
 }
 
-/** Bills arrive in step 8; until then the card says nothing is due. */
+/** Bills arrive in step 8; until then the card is always the empty one. */
 function UpcomingBills() {
   return (
     <section aria-label="Upcoming bills">
@@ -146,13 +128,19 @@ function UpcomingBills() {
         linkTo="/bills"
         linkLabel="View all bills"
       />
-      <EmptyBox>
+      <div className="mt-4">
         <EmptyState
+          boxed
           icon={Receipt}
-          title="Nothing due"
+          title="No bills yet"
           body="No bills fall due in the next 7 days."
-        />
-      </EmptyBox>
+        >
+          {/* Points at the Bills page until step 8 adds the bill form. */}
+          <Link to="/bills" onClick={scrollToTop}>
+            <Button variant="primary">+ Add Bill</Button>
+          </Link>
+        </EmptyState>
+      </div>
     </section>
   );
 }
@@ -180,17 +168,16 @@ function RecentTransactions() {
     }
     if (data.length === 0) {
       return (
-        <EmptyBox>
-          <EmptyState
-            icon={ArrowLeftRight}
-            title="No transactions yet"
-            body="Add your first transaction to start refining your budget."
-          >
-            <Link to="/transactions/new" state={{ from: "/" }}>
-              <Button variant="primary">+ Add Transaction</Button>
-            </Link>
-          </EmptyState>
-        </EmptyBox>
+        <EmptyState
+          boxed
+          icon={ArrowLeftRight}
+          title="No transactions yet"
+          body="Add your first transaction."
+        >
+          <Link to="/transactions/new" state={{ from: "/" }}>
+            <Button variant="primary">+ Add Transaction</Button>
+          </Link>
+        </EmptyState>
       );
     }
     return (
@@ -219,17 +206,12 @@ export default function Dashboard() {
 
   return (
     <Layout variant="panel">
-      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1
-          className="font-display text-lg font-bold"
-          style={{ color: "var(--color-text-primary)" }}
-        >
-          Welcome back, {name}
-        </h1>
-        <Link to="/transactions/new" state={{ from: "/" }}>
-          <Button variant="primary">+ Add Transaction</Button>
-        </Link>
-      </div>
+      <h1
+        className="font-display text-lg font-bold"
+        style={{ color: "var(--color-text-primary)" }}
+      >
+        Welcome back, {name}
+      </h1>
 
       <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
         <Widget title="Current Balance">
