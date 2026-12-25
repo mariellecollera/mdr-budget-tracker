@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { endOfMonth, startOfMonth, todayISO } from "../../lib/format";
@@ -137,6 +137,21 @@ describe("Dashboard", () => {
       2,
     );
   });
+
+  it.each([/View all bills/, /View all transactions/])(
+    "scrolls to the top when %s is used",
+    async (name) => {
+      const scrollTo = vi.fn();
+      vi.stubGlobal("scrollTo", scrollTo);
+      renderHome();
+      await screen.findByText("Lunch");
+
+      fireEvent.click(screen.getByRole("link", { name }));
+
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+      vi.unstubAllGlobals();
+    },
+  );
 
   it("shows a negative balance with a minus sign", async () => {
     renderHome({ allTime: summary(100, 600) });
