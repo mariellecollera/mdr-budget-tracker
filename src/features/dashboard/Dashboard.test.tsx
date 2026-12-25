@@ -113,14 +113,15 @@ describe("Dashboard", () => {
     expect(await screen.findByText("No transactions yet")).toBeTruthy();
     expect(
       screen.getAllByRole("link", { name: "+ Add Transaction" }),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
     expect((await screen.findAllByText("₱0.00")).length).toBe(3);
   });
 
-  it("says no bills are due until bills exist", async () => {
+  it("shows the empty bills card until bills exist", async () => {
     renderHome();
 
-    expect(await screen.findByText("Nothing due")).toBeTruthy();
+    expect(await screen.findByText("No bills yet")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "+ Add Bill" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /View all bills/ })).toBeTruthy();
   });
 
