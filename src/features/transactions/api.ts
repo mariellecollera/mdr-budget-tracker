@@ -140,10 +140,14 @@ function applyFilters<Query extends Filterable<Query>>(
   return filtered;
 }
 
+/** How many transactions Home shows. */
+export const RECENT_LIMIT = 5;
+
 /** One page of transactions, newest first. Pages start at 0. */
 export async function listTransactions(
   filters: TransactionFilters = {},
   page = 0,
+  pageSize = PAGE_SIZE,
 ): Promise<Transaction[]> {
   const query = getSupabase().from("transactions").select(COLUMNS);
   const rows = unwrap(
@@ -152,7 +156,7 @@ export async function listTransactions(
       .order("created_at", { ascending: false })
       // A last tie-breaker, so a row can't move between pages.
       .order("id")
-      .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1),
+      .range(page * pageSize, (page + 1) * pageSize - 1),
   );
   return rows.map(toTransaction);
 }
