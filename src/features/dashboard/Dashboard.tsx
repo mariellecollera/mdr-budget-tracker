@@ -1,34 +1,59 @@
-import { useQuery } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeftRight, ArrowRight, Receipt } from "lucide-react";
 import { Link } from "react-router-dom";
 import Button from "../../components/Button";
-import Dropdown from "../../components/Dropdown";
+import EmptyState from "../../components/EmptyState";
 import ErrorState from "../../components/ErrorState";
 import Layout from "../../components/Layout";
-import SearchBar from "../../components/SearchBar";
 import Skeleton from "../../components/Skeleton";
 import TextLink from "../../components/TextLink";
 import TransactionCard from "../../components/TransactionCard";
 import Widget from "../../components/Widget";
-import { useDebouncedValue } from "../../hooks/useDebouncedValue";
-import { CATEGORY_NAMES } from "../../lib/categories";
-import { currencyColor, formatCurrency } from "../../lib/format";
-import type { TxnType } from "../../types";
+import {
+  currencyColor,
+  endOfMonth,
+  formatCurrency,
+  startOfMonth,
+  todayISO,
+} from "../../lib/format";
+import { scrollToTop } from "../../lib/scroll";
+import { useCurrentUser } from "../profile/hooks";
 import { useSummaryQuery } from "../summary/hooks";
-import type { TransactionFilters } from "../transactions/api";
-import { categoriesQuery, useTransactionsQuery } from "../transactions/hooks";
+import { useRecentTransactionsQuery } from "../transactions/hooks";
 
-const TYPE_OPTIONS = [
-  { value: "All", label: "All Types" },
-  { value: "Income", label: "Income" },
-  { value: "Expense", label: "Expense" },
-];
-
-const CATEGORY_OPTIONS = [
-  { value: "All", label: "All Categories" },
-  ...CATEGORY_NAMES.map((c) => ({ value: c, label: c })),
-];
+/** A section title with a link to the full page, as in the design. */
+function SectionHeading({
+  title,
+  linkTo,
+  linkLabel,
+}: {
+  title: string;
+  linkTo: string;
+  linkLabel: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <h2
+        className="font-display text-base sm:text-lg"
+        style={{ color: "var(--color-text-primary)" }}
+      >
+        {title}
+      </h2>
+      <TextLink
+        to={linkTo}
+        className="shrink-0 whitespace-nowrap"
+        // The next page opens at its top, not where Home was scrolled to.
+        onClick={scrollToTop}
+      >
+        {/* Phones show "View all"; the full label stays for screen readers. */}
+        <span aria-hidden="true" className="sm:hidden">
+          View all
+        </span>
+        <span className="sr-only sm:not-sr-only">{linkLabel}</span>
+        <ArrowRight size={16} aria-hidden="true" />
+      </TextLink>
+    </div>
+  );
+}
 
 function Balance() {
   const { data, isError, refetch } = useSummaryQuery();
@@ -42,155 +67,167 @@ function Balance() {
 
   const balance = data.income - data.expenses;
   return (
-    <div className="flex flex-wrap text-2xl items-center justify-between gap-2">
-      <div
-        className="flex flex-wrap items-center font-bold gap-3"
-        style={{
-          fontFamily: "var(--font-display)",
-          color: currencyColor(balance),
-        }}
-      >
-        {formatCurrency(balance)}
-      </div>
-
-      <TextLink to="/summary">
-        View Summary
-        <ArrowRight size={16} aria-hidden="true" />
-      </TextLink>
-    </div>
-  );
-}
-
-function Message({ children }: { children: string }) {
-  return (
     <p
-      className="mt-10 text-center text-sm"
-      style={{ color: "var(--color-text-secondary)" }}
+      className="font-display text-2xl"
+      style={{ color: currencyColor(balance) }}
     >
-      {children}
+      {formatCurrency(balance)}
     </p>
   );
 }
 
-export default function Dashboard() {
-  const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState("All");
-  const [categoryFilter, setCategoryFilter] = useState("All");
-  const debouncedSearch = useDebouncedValue(search.trim());
+function MonthTotals() {
+  const today = todayISO();
+  const { data, isError, refetch } = useSummaryQuery({
+    start: startOfMonth(today),
+    end: endOfMonth(today),
+  });
 
-  // The dropdown lists names; the database filters by id.
-  const categories = useQuery(categoriesQuery);
-  const filters: TransactionFilters = {
-    search: debouncedSearch || undefined,
-    type: typeFilter === "All" ? undefined : (typeFilter as TxnType),
-    categoryIds:
-      categoryFilter === "All"
-        ? undefined
-        : (categories.data ?? [])
-            .filter((c) => c.name === categoryFilter)
-            .map((c) => c.id),
-  };
-  const transactions = useTransactionsQuery(filters);
-  const isFiltered = Boolean(
-    filters.search || filters.type || filters.categoryIds,
+  if (isError) {
+    return (
+      <ErrorState
+        message="Couldn't load this month's totals."
+        onRetry={refetch}
+      />
+    );
+  }
+  if (!data) return <Skeleton className="h-14" />;
+
+  const totals = [
+    { label: "Total Income", amount: data.income },
+    { label: "Total Expenses", amount: data.expenses },
+  ];
+  return (
+    <div className="flex flex-wrap gap-x-6 gap-y-3">
+      {totals.map(({ label, amount }) => (
+        <div key={label} className="min-w-[140px]">
+          <p
+            className="font-display text-sm"
+            style={{ color: "var(--color-text-primary)" }}
+          >
+            {label}
+          </p>
+          <p
+            className="mt-1 font-display text-base"
+            style={{ color: "var(--color-text-primary)" }}
+          >
+            {formatCurrency(amount)}
+          </p>
+        </div>
+      ))}
+    </div>
   );
+}
+
+/** Bills arrive in step 8; until then the card is always the empty one. */
+function UpcomingBills() {
+  return (
+    <section aria-label="Upcoming bills">
+      <SectionHeading
+        title="Upcoming Bills"
+        linkTo="/bills"
+        linkLabel="View all bills"
+      />
+      <div className="mt-4">
+        <EmptyState
+          boxed
+          icon={Receipt}
+          title="No bills yet"
+          body="No bills fall due in the next 7 days."
+        >
+          {/* Points at the Bills page until step 8 adds the bill form. */}
+          <Link to="/bills" onClick={scrollToTop}>
+            <Button variant="primary">+ Add Bill</Button>
+          </Link>
+        </EmptyState>
+      </div>
+    </section>
+  );
+}
+
+function RecentTransactions() {
+  const { data, isError, refetch } = useRecentTransactionsQuery();
 
   function renderList() {
-    if (transactions.isError && !transactions.data) {
+    if (isError) {
       return (
         <ErrorState
           message="Couldn't load your transactions."
-          onRetry={transactions.refetch}
+          onRetry={refetch}
         />
       );
     }
-    if (!transactions.data) {
+    if (!data) {
       return (
-        <div className="mt-6 grid grid-cols-1 gap-4">
+        <div className="grid grid-cols-1 gap-3">
           <Skeleton />
           <Skeleton />
           <Skeleton />
         </div>
       );
     }
-    if (transactions.data.length === 0) {
+    if (data.length === 0) {
       return (
-        <Message>
-          {isFiltered
-            ? "No transactions match your filters yet."
-            : "No data to refine yet. Add your first transaction."}
-        </Message>
+        <EmptyState
+          boxed
+          icon={ArrowLeftRight}
+          title="No transactions yet"
+          body="Add your first transaction."
+        >
+          <Link to="/transactions/new" state={{ from: "/" }}>
+            <Button variant="primary">+ Add Transaction</Button>
+          </Link>
+        </EmptyState>
       );
     }
     return (
-      <>
-        <div className="mt-6 grid grid-cols-1 gap-4">
-          {transactions.data.map((t) => (
-            <TransactionCard key={t.id} transaction={t} />
-          ))}
-        </div>
-        {transactions.hasNextPage && (
-          <div className="mt-6 flex justify-center">
-            <Button
-              variant="secondary"
-              disabled={transactions.isFetchingNextPage}
-              onClick={() => transactions.fetchNextPage()}
-            >
-              {transactions.isFetchingNextPage ? "Loading…" : "Load more"}
-            </Button>
-          </div>
-        )}
-      </>
+      <div className="grid grid-cols-1 gap-3">
+        {data.map((t) => (
+          <TransactionCard key={t.id} transaction={t} />
+        ))}
+      </div>
     );
   }
 
   return (
+    <section aria-label="Recent transactions">
+      <SectionHeading
+        title="Recent Transactions"
+        linkTo="/transactions"
+        linkLabel="View all transactions"
+      />
+      <div className="mt-4">{renderList()}</div>
+    </section>
+  );
+}
+
+export default function Dashboard() {
+  const { name } = useCurrentUser();
+
+  return (
     <Layout variant="panel">
-      <div className="grid grid-cols-1 gap-4">
+      <h1
+        className="font-display text-lg font-bold"
+        style={{ color: "var(--color-text-primary)" }}
+      >
+        Welcome back, {name}
+      </h1>
+
+      <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
         <Widget title="Current Balance">
           <Balance />
         </Widget>
+        <Widget title="Quick Summary">
+          <MonthTotals />
+        </Widget>
       </div>
 
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="w-full sm:w-auto">
-          <h2
-            className="font-display text-lg font-bold"
-            style={{ color: "var(--color-text-primary)" }}
-          >
-            Transactions
-          </h2>
-        </div>
-        <Link to="/transactions/new" state={{ from: "/" }}>
-          <Button variant="primary">+ Add Transaction</Button>
-        </Link>
+      <div className="mt-8">
+        <UpcomingBills />
       </div>
-
-      <div className="mt-4 flex flex-wrap gap-3">
-        <div className="w-full sm:w-auto sm:flex-1">
-          <SearchBar
-            id="search-transactions"
-            value={search}
-            onChange={setSearch}
-          />
-        </div>
-        <Dropdown
-          id="filter-type"
-          ariaLabel="Filter by type"
-          value={typeFilter}
-          onChange={setTypeFilter}
-          options={TYPE_OPTIONS}
-        />
-        <Dropdown
-          id="filter-category"
-          ariaLabel="Filter by category"
-          value={categoryFilter}
-          onChange={setCategoryFilter}
-          options={CATEGORY_OPTIONS}
-        />
+      <div className="mt-8">
+        <RecentTransactions />
       </div>
-
-      {renderList()}
     </Layout>
   );
 }

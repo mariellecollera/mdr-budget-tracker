@@ -16,6 +16,7 @@ import {
   listCategories,
   listTransactions,
   PAGE_SIZE,
+  RECENT_LIMIT,
   updateTransaction,
   type TransactionFilters,
 } from "./api";
@@ -26,6 +27,7 @@ export const transactionKeys = {
   detail: (id: string) => ["transactions", "detail", id] as const,
   count: (filters: TransactionFilters) =>
     ["transactions", "count", filters] as const,
+  recent: ["transactions", "recent"] as const,
 };
 
 /** Default categories rarely change, so they are fetched once. */
@@ -50,6 +52,14 @@ export function useTransactionsQuery(filters: TransactionFilters = {}) {
     select: (data) => data.pages.flat(),
     // Keeps the old list on screen while a new filter loads.
     placeholderData: keepPreviousData,
+  });
+}
+
+/** The latest few transactions, newest first, for the Home page. */
+export function useRecentTransactionsQuery() {
+  return useQuery({
+    queryKey: transactionKeys.recent,
+    queryFn: () => listTransactions({}, 0, RECENT_LIMIT),
   });
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowUp } from "lucide-react";
+import { scrollToTop } from "../lib/scroll";
 
 /** Floating button that appears after about one screen of scrolling. */
 export default function BackToTop() {
@@ -20,13 +21,6 @@ export default function BackToTop() {
   }, []);
 
   if (!isVisible) return null;
-
-  function scrollToTop() {
-    const reduceMotion = window.matchMedia?.(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
-  }
 
   return (
     <button
