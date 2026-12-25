@@ -4,7 +4,7 @@ import { getProfile } from "./api";
 
 /**
  * The signed-in user's name and email. Until the profile loads, the name is
- * the first part of the email.
+ * the first part of the email; `isNameKnown` says when that has settled.
  */
 export function useCurrentUser() {
   const { user } = useSession();
@@ -18,6 +18,8 @@ export function useCurrentUser() {
 
   return {
     email,
+    /** False until the profile has loaded or failed, while `name` is a stand-in. */
+    isNameKnown: !profile.isPending,
     name: profile.data?.displayName ?? (email.split("@")[0] || "Refiner"),
   };
 }
