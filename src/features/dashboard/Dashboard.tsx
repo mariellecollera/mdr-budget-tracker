@@ -15,7 +15,7 @@ import {
   startOfMonth,
   todayISO,
 } from "../../lib/format";
-import { scrollToTop } from "../../lib/scroll";
+import { scrollToTopOnClick } from "../../lib/scroll";
 import { useCurrentUser } from "../profile/hooks";
 import { useSummaryQuery } from "../summary/hooks";
 import { useRecentTransactionsQuery } from "../transactions/hooks";
@@ -42,7 +42,7 @@ function SectionHeading({
         to={linkTo}
         className="shrink-0 whitespace-nowrap"
         // The next page opens at its top, not where Home was scrolled to.
-        onClick={scrollToTop}
+        onClick={scrollToTopOnClick}
       >
         {/* Phones show "View all"; the full label stays for screen readers. */}
         <span aria-hidden="true" className="sm:hidden">
@@ -58,7 +58,8 @@ function SectionHeading({
 function Balance() {
   const { data, isError, refetch } = useSummaryQuery();
 
-  if (isError) {
+  // A failed refresh keeps the data already on screen.
+  if (isError && !data) {
     return (
       <ErrorState message="Couldn't load your balance." onRetry={refetch} />
     );
@@ -83,7 +84,7 @@ function MonthTotals() {
     end: endOfMonth(today),
   });
 
-  if (isError) {
+  if (isError && !data) {
     return (
       <ErrorState
         message="Couldn't load this month's totals."
@@ -136,7 +137,7 @@ function UpcomingBills() {
           body="No bills fall due in the next 7 days."
         >
           {/* Points at the Bills page until step 8 adds the bill form. */}
-          <Link to="/bills" onClick={scrollToTop}>
+          <Link to="/bills" onClick={scrollToTopOnClick}>
             <Button variant="primary">+ Add Bill</Button>
           </Link>
         </EmptyState>
@@ -149,7 +150,7 @@ function RecentTransactions() {
   const { data, isError, refetch } = useRecentTransactionsQuery();
 
   function renderList() {
-    if (isError) {
+    if (isError && !data) {
       return (
         <ErrorState
           message="Couldn't load your transactions."
@@ -202,7 +203,7 @@ function RecentTransactions() {
 }
 
 export default function Dashboard() {
-  const { name } = useCurrentUser();
+  const { name, isNameKnown } = useCurrentUser();
 
   return (
     <Layout variant="panel">
@@ -210,7 +211,8 @@ export default function Dashboard() {
         className="font-display text-lg font-bold"
         style={{ color: "var(--color-text-primary)" }}
       >
-        Welcome back, {name}
+        {/* The name waits for the profile, so an email prefix never flashes. */}
+        {isNameKnown ? `Welcome back, ${name}` : "Welcome back"}
       </h1>
 
       <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">

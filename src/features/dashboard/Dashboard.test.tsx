@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { endOfMonth, startOfMonth, todayISO } from "../../lib/format";
@@ -39,6 +39,8 @@ const summary = (income: number, expenses: number) => ({
 });
 
 let requests: MockRequest[];
+/** When true, every data request fails, as if the connection dropped. */
+let offline = false;
 
 function renderHome({
   rows = [row("a", "Lunch")],
@@ -46,8 +48,10 @@ function renderHome({
   allTime = summary(20000, 3565.75),
   summaryFails = false,
 } = {}) {
+  offline = false;
   const database = mockSupabase((request) => {
     if (request.table === "profiles") return ok({ display_name: "Mark S." });
+    if (offline) return fail(500, "XX000");
     if (request.table === "rpc:get_period_summary") {
       if (summaryFails) return fail(500, "XX000");
       const args = callTo(request, "rpc")?.[1] as { start?: string };
@@ -144,15 +148,67 @@ describe("Dashboard", () => {
     async (name) => {
       const scrollTo = vi.fn();
       vi.stubGlobal("scrollTo", scrollTo);
-      renderHome();
-      await screen.findByText("Lunch");
+      try {
+        renderHome();
+        await screen.findByText("Lunch");
 
-      fireEvent.click(screen.getByRole("link", { name }));
+        fireEvent.click(screen.getByRole("link", { name }));
 
-      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
-      vi.unstubAllGlobals();
+        expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+      } finally {
+        vi.unstubAllGlobals();
+      }
     },
   );
+
+  it("keeps the data on screen when a refresh fails", async () => {
+    renderHome();
+    await screen.findByText("Lunch");
+    await screen.findByText("₱18,000.00");
+    const summaryCalls = () =>
+      requests.filter((r) => r.table === "rpc:get_period_summary").length;
+    const before = summaryCalls();
+
+    // Coming back to the tab refetches; the connection is down.
+    offline = true;
+    window.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() => expect(summaryCalls()).toBeGreaterThan(before));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(screen.getByText("Lunch")).toBeTruthy();
+    expect(screen.getByText("₱18,000.00")).toBeTruthy();
+    expect(screen.getByText("₱16,434.25")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("leaves Home where it is for a Ctrl-click or middle click", async () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+    try {
+      renderHome();
+      await screen.findByText("Lunch");
+      const link = screen.getByRole("link", { name: /View all transactions/ });
+
+      fireEvent.click(link, { ctrlKey: true });
+      fireEvent.click(link, { metaKey: true });
+      fireEvent(link, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+      fireEvent.click(link, { button: 1 });
+
+      expect(scrollTo).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("waits for the profile before putting a name in the greeting", async () => {
+    renderHome();
+
+    // Before the profile arrives there is no email prefix to flash.
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Welcome back",
+    );
+    expect(await screen.findByText("Welcome back, Mark S.")).toBeTruthy();
+  });
 
   it("shows a negative balance with a minus sign", async () => {
     renderHome({ allTime: summary(100, 600) });
