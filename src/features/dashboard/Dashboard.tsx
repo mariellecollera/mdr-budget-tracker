@@ -1,6 +1,8 @@
 import { ArrowLeftRight, ArrowRight, Receipt } from "lucide-react";
 import { Link } from "react-router-dom";
+import BillCard from "../../components/BillCard";
 import Button from "../../components/Button";
+import ButtonLink from "../../components/ButtonLink";
 import EmptyState from "../../components/EmptyState";
 import ErrorState from "../../components/ErrorState";
 import Layout from "../../components/Layout";
@@ -16,6 +18,9 @@ import {
   todayISO,
 } from "../../lib/format";
 import { scrollToTopOnClick } from "../../lib/scroll";
+import { useUpcomingBillsQuery } from "../bills/hooks";
+import PayBillDialog from "../bills/PayBillDialog";
+import { usePayDialog } from "../bills/usePayDialog";
 import { useCurrentUser } from "../profile/hooks";
 import { useSummaryQuery } from "../summary/hooks";
 import { useRecentTransactionsQuery } from "../transactions/hooks";
@@ -120,28 +125,66 @@ function MonthTotals() {
   );
 }
 
-/** Bills arrive in step 8; until then the card is always the empty one. */
 function UpcomingBills() {
-  return (
-    <section aria-label="Upcoming bills">
-      <SectionHeading
-        title="Upcoming Bills"
-        linkTo="/bills"
-        linkLabel="View all bills"
-      />
-      <div className="mt-4">
+  const today = todayISO();
+  const { data, isError, refetch } = useUpcomingBillsQuery(today);
+  const { paying, requestPay, close } = usePayDialog();
+
+  function renderList() {
+    if (isError && !data) {
+      return (
+        <ErrorState message="Couldn't load your bills." onRetry={refetch} />
+      );
+    }
+    if (!data) {
+      return (
+        <div className="grid grid-cols-1 gap-3">
+          <Skeleton />
+          <Skeleton />
+        </div>
+      );
+    }
+    if (data.length === 0) {
+      return (
         <EmptyState
           boxed
           icon={Receipt}
           title="No bills yet"
           body="No bills fall due in the next 7 days."
         >
-          {/* Points at the Bills page until step 8 adds the bill form. */}
-          <Link to="/bills" onClick={scrollToTopOnClick}>
-            <Button variant="primary">+ Add Bill</Button>
-          </Link>
+          <ButtonLink
+            to="/bills/new"
+            state={{ from: "/" }}
+            onClick={scrollToTopOnClick}
+          >
+            + Add Bill
+          </ButtonLink>
         </EmptyState>
+      );
+    }
+    return (
+      <div className="grid grid-cols-1 gap-3">
+        {data.map((bill) => (
+          <BillCard
+            key={bill.id}
+            bill={bill}
+            today={today}
+            onPay={requestPay}
+          />
+        ))}
       </div>
+    );
+  }
+
+  return (
+    <section aria-label="Upcoming bills">
+      <PayBillDialog bill={paying} onClose={close} />
+      <SectionHeading
+        title="Upcoming Bills"
+        linkTo="/bills"
+        linkLabel="View all bills"
+      />
+      <div className="mt-4">{renderList()}</div>
     </section>
   );
 }
