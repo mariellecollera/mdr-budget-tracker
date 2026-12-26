@@ -48,7 +48,7 @@ function nameError(name: string): string | undefined {
   return undefined;
 }
 
-function amountError(amount: string): string | undefined {
+export function amountError(amount: string): string | undefined {
   const value = Number(amount);
   if (!Number.isFinite(value) || value <= 0) {
     return "Enter an amount greater than ₱0.00";
