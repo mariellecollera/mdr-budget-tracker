@@ -29,9 +29,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   // useEffect needed. (Effects are for syncing with state that changes on
   // its own between renders; this is a one-off imperative action.)
   const showToast = useCallback<ToastContextValue["showToast"]>(
-    (message, { type = "default", duration = DEFAULT_DURATION } = {}) => {
+    (
+      message,
+      { type = "default", duration = DEFAULT_DURATION, action } = {},
+    ) => {
       const id = crypto.randomUUID();
-      setToasts((prev) => [...prev, { id, message, type }]);
+      setToasts((prev) => [...prev, { id, message, type, action }]);
       setTimeout(() => dismissToast(id), duration);
       return id;
     },
