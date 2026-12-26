@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import { addDays } from "../../lib/billDates";
 import { endOfMonth, startOfMonth, todayISO } from "../../lib/format";
 import { fakeAuth, fakeSession } from "../../test/fakeAuth";
 import { renderApp } from "../../test/renderApp";
@@ -47,11 +48,13 @@ function renderHome({
   month = summary(18000, 1565.75),
   allTime = summary(20000, 3565.75),
   summaryFails = false,
+  bills = [] as unknown[],
 } = {}) {
   offline = false;
   const database = mockSupabase((request) => {
     if (request.table === "profiles") return ok({ display_name: "Mark S." });
     if (offline) return fail(500, "XX000");
+    if (request.table === "bills") return ok(bills);
     if (request.table === "rpc:get_period_summary") {
       if (summaryFails) return fail(500, "XX000");
       const args = callTo(request, "rpc")?.[1] as { start?: string };
@@ -125,8 +128,63 @@ describe("Dashboard", () => {
     renderHome();
 
     expect(await screen.findByText("No bills yet")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "+ Add Bill" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "+ Add Bill" })).toHaveProperty(
+      "href",
+      expect.stringMatching(/\/bills\/new$/),
+    );
     expect(screen.getByRole("link", { name: /View all bills/ })).toBeTruthy();
+  });
+
+  it("lists overdue bills and those due within 7 days", async () => {
+    const today = todayISO();
+    renderHome({ bills: [{
+          id: "b1",
+          name: "Water",
+          amount: 450,
+          payment_method: "cash",
+          frequency: "monthly",
+          due_day: null,
+          next_due_date: addDays(today, -2),
+          is_active: true,
+          note: null,
+          categories: { name: "Bills and utilities" },
+        }] });
+
+    expect(await screen.findByText("Water")).toBeTruthy();
+    expect(screen.getByText("Overdue by 2 days", { exact: false })).toBeTruthy();
+    // Shown twice in the markup; the stylesheet hides one at each width.
+    expect(screen.getAllByText("₱450.00").length).toBeGreaterThan(0);
+    expect(screen.queryByText("No bills yet")).toBeNull();
+
+    const request = requests.find((r) => r.table === "bills")!;
+    expect(request.calls).toContainEqual([
+      "lte",
+      "next_due_date",
+      addDays(today, 7),
+    ]);
+  });
+
+  it("opens the pay confirm from a bill on Home", async () => {
+    renderHome({ bills: [{
+          id: "b1",
+          name: "Water",
+          amount: 450,
+          payment_method: "cash",
+          frequency: "once",
+          due_day: null,
+          next_due_date: todayISO(),
+          is_active: true,
+          note: null,
+          categories: { name: "Bills and utilities" },
+        }] });
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Mark Water as paid" }),
+    );
+
+    expect(
+      screen.getByRole("dialog", { name: "Mark Water as paid?" }),
+    ).toBeTruthy();
   });
 
   it("shows a retry when the totals can't load", async () => {
