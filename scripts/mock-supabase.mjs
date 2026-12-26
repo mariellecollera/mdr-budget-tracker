@@ -72,6 +72,96 @@ for (let i = 0; i < 56; i += 1) {
 }
 let nextId = 1;
 
+// Bills, dated from today so the groups are always filled.
+const BILL_DATA = [
+  ["Water", 450, "utilities", "cash", "monthly", -2],
+  ["Internet", 1699, "utilities", "bdo", "monthly", 6],
+  ["Netflix", 549, "subs", "maribank", "monthly", 3],
+  ["Phone load", 300, "utilities", "gcash", "monthly", 9],
+  ["Rent share", 3000, "other-e", "bdo", "monthly", 14],
+  ["Car insurance", 12500, "loans", "bdo", "yearly", 95],
+  ["Gym pass", 800, "health", "gcash", "weekly", 0],
+  ["Laptop loan", 4200, "loans", "bdo", "once", 20],
+];
+for (let i = 0; i < 18; i += 1) {
+  BILL_DATA.push([`Service plan ${i + 1}`, 100 + i * 25, "subs", "gcash", "monthly", 21 + i]);
+}
+const dueDay = (date, frequency) =>
+  frequency === "monthly" || frequency === "yearly" ? Number(date.slice(8)) : null;
+let bills = BILL_DATA.map(([name, amount, category, method, frequency, ahead], i) => {
+  const next_due_date = iso(-ahead);
+  return {
+    id: `b${i + 1}`,
+    name,
+    amount,
+    category_id: category,
+    payment_method: method,
+    frequency,
+    due_day: dueDay(next_due_date, frequency),
+    next_due_date,
+    is_active: true,
+    note: null,
+  };
+});
+let nextBillId = 1;
+
+/** Moves a bill on after a payment, as the pay_bill function does. */
+function advance(bill) {
+  if (bill.frequency === "once") return { ...bill, is_active: false };
+  const [y, m, d] = bill.next_due_date.split("-").map(Number);
+  if (bill.frequency === "weekly") {
+    const next = new Date(Date.UTC(y, m - 1, d + 7));
+    return { ...bill, next_due_date: next.toISOString().slice(0, 10) };
+  }
+  const wanted = bill.due_day ?? d;
+  const first = new Date(Date.UTC(y, m - 1 + (bill.frequency === "monthly" ? 1 : 12), 1));
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  const next = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), Math.min(wanted, last)));
+  return { ...bill, due_day: wanted, next_due_date: next.toISOString().slice(0, 10) };
+}
+
+const billWithCategory = (bill) => ({
+  ...bill,
+  categories: { name: categoryById(bill.category_id).name },
+});
+
+/** The bills a list request asks for. */
+function filteredBills(params) {
+  const equals = (name) => params.get(name)?.replace(/^eq\./, "");
+  let list = [...bills].sort(
+    (a, b) =>
+      a.next_due_date.localeCompare(b.next_due_date) ||
+      a.name.localeCompare(b.name),
+  );
+
+  const id = equals("id");
+  if (id) list = list.filter((b) => b.id === id);
+  if (equals("is_active") !== undefined) {
+    list = list.filter((b) => String(b.is_active) === equals("is_active"));
+  }
+  const search = params.get("name")?.match(/^ilike\.%(.*)%$/)?.[1];
+  if (search) {
+    const wanted = search.toLowerCase();
+    list = list.filter((b) => b.name.toLowerCase().includes(wanted));
+  }
+  const method = equals("payment_method");
+  if (method) list = list.filter((b) => b.payment_method === method);
+  for (const bound of params.getAll("next_due_date")) {
+    const [operator, date] = bound.split(".");
+    const keep = {
+      lt: (d) => d < date,
+      gt: (d) => d > date,
+      gte: (d) => d >= date,
+      lte: (d) => d <= date,
+    }[operator];
+    if (keep) list = list.filter((b) => keep(b.next_due_date));
+  }
+
+  const offset = Number(params.get("offset") ?? 0);
+  const limit = Number(params.get("limit") ?? list.length);
+  return list.slice(offset, offset + limit);
+}
+
 const withCategory = (row) => ({
   ...row,
   categories: { name: categoryById(row.category_id).name },
@@ -248,6 +338,65 @@ function handle(request, url, body, send) {
       return send(200, undefined, { "Content-Range": `*/${count}` });
     }
     const list = filtered(url.searchParams).map(withCategory);
+    if (request.headers.accept?.includes("vnd.pgrst.object")) {
+      return list[0] ? send(200, list[0]) : send(406, noRow);
+    }
+    return send(200, list);
+  }
+
+  if (path === "/rest/v1/rpc/pay_bill") {
+    if (user?.id === "demo-user") {
+      return send(403, { code: "42501", message: "row-level security" });
+    }
+    const bill = bills.find((b) => b.id === body.bill_id && b.is_active);
+    if (!bill) {
+      return send(404, { code: "P0002", message: "Bill not found or already paid" });
+    }
+    const payment = {
+      id: `n${nextId++}`,
+      name: bill.name,
+      amount: body.amount,
+      category_id: bill.category_id,
+      type: "expense",
+      occurred_on: body.paid_on,
+      payment_method: bill.payment_method,
+      note: null,
+      bill_id: bill.id,
+    };
+    rows = [payment, ...rows];
+    bills = bills.map((b) => (b.id === bill.id ? advance(b) : b));
+    return send(200, payment);
+  }
+
+  if (path === "/rest/v1/bills") {
+    const id = url.searchParams.get("id")?.replace(/^eq\./, "");
+
+    const reads = request.method === "GET" || request.method === "HEAD";
+    if (!reads && user?.id === "demo-user") {
+      return request.method === "POST"
+        ? send(403, { code: "42501", message: "row-level security" })
+        : send(406, noRow);
+    }
+    if (request.method === "POST") {
+      const row = { id: `nb${nextBillId++}`, ...body };
+      bills = [row, ...bills];
+      return send(201, billWithCategory(row));
+    }
+    if (request.method === "PATCH") {
+      bills = bills.map((b) => (b.id === id ? { ...b, ...body } : b));
+      const row = bills.find((b) => b.id === id);
+      return row ? send(200, billWithCategory(row)) : send(406, noRow);
+    }
+    if (request.method === "DELETE") {
+      bills = bills.filter((b) => b.id !== id);
+      rows = rows.map((r) => (r.bill_id === id ? { ...r, bill_id: null } : r));
+      return send(200, { id });
+    }
+    if (request.method === "HEAD") {
+      const count = filteredBills(url.searchParams).length;
+      return send(200, undefined, { "Content-Range": `*/${count}` });
+    }
+    const list = filteredBills(url.searchParams).map(billWithCategory);
     if (request.headers.accept?.includes("vnd.pgrst.object")) {
       return list[0] ? send(200, list[0]) : send(406, noRow);
     }
