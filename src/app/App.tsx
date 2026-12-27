@@ -4,7 +4,9 @@ import PublicOnly from "../features/auth/PublicOnly";
 import RequireAuth from "../features/auth/RequireAuth";
 import ResetPage from "../features/auth/ResetPage";
 import SignupPage from "../features/auth/SignupPage";
+import AddBill from "../features/bills/AddBill";
 import Bills from "../features/bills/Bills";
+import EditBill from "../features/bills/EditBill";
 import Dashboard from "../features/dashboard/Dashboard";
 import Account from "../features/profile/Account";
 import Summary from "../features/summary/Summary";
@@ -35,6 +37,8 @@ export default function App() {
           <Route path="/bills" element={<Bills />} />
           <Route path="/summary" element={<Summary />} />
           <Route path="/account" element={<Account />} />
+          <Route path="/bills/new" element={<AddBill />} />
+          <Route path="/bills/:id" element={<EditBill />} />
           <Route path="/transactions/new" element={<AddTransaction />} />
           <Route path="/transactions/:id" element={<TransactionDetail />} />
           {/* The addresses these pages had before. */}

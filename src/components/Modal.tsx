@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Button from "./Button";
 
 interface ModalProps {
@@ -8,6 +9,10 @@ interface ModalProps {
   message: string;
   confirmLabel: string;
   cancelLabel: string;
+  /** Extra content under the message, such as a few fields. */
+  children?: ReactNode;
+  /** Keeps the confirm button from being pressed, such as while saving. */
+  confirmDisabled?: boolean;
 }
 
 export default function Modal({
@@ -18,6 +23,8 @@ export default function Modal({
   message,
   confirmLabel,
   cancelLabel,
+  children,
+  confirmDisabled = false,
 }: ModalProps) {
   if (!isOpen) return null;
 
@@ -53,12 +60,17 @@ export default function Modal({
         >
           {message}
         </p>
+        {children}
 
         <div className="mt-6 flex justify-end gap-3">
           <Button variant="secondary" onClick={onClose}>
             {cancelLabel}
           </Button>
-          <Button variant="primary" onClick={onConfirm}>
+          <Button
+            variant="primary"
+            onClick={onConfirm}
+            disabled={confirmDisabled}
+          >
             {confirmLabel}
           </Button>
         </div>

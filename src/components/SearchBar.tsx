@@ -4,12 +4,15 @@ interface SearchBarProps {
   id?: string;
   value: string;
   onChange: (value: string) => void;
+  /** Placeholder and accessible name. */
+  label?: string;
 }
 
 export default function SearchBar({
   id = "search",
   value,
   onChange,
+  label = "Search transactions",
 }: SearchBarProps) {
   return (
     <div className="relative flex-1">
@@ -24,8 +27,8 @@ export default function SearchBar({
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Search transactions"
-        aria-label="Search transactions"
+        placeholder={label}
+        aria-label={label}
         className="w-full rounded-full py-2.5 pl-10 pr-4 text-sm outline-none"
         style={{
           border: "1.5px solid var(--color-border)",

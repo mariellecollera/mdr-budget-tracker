@@ -1,3 +1,4 @@
+export type { Bill, BillFrequency, BillInput } from "./bill";
 export type {
   Category,
   CategoryDefinition,

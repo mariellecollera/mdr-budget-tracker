@@ -70,7 +70,7 @@ function toTransaction(row: TransactionRow): Transaction {
   };
 }
 
-function categoryIdFor(
+export function categoryIdFor(
   categories: CategoryRow[],
   type: TxnType,
   name: Category,

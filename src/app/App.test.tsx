@@ -103,11 +103,18 @@ describe("App navigation", () => {
     }
   });
 
-  it.each([["/bills", "Bills"]])("renders the %s placeholder page", async (path, title) => {
-    await renderAt(path);
+  it("renders the Bills page and the bill form", async () => {
+    await renderAt("/bills");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Upcoming Bills" }),
+    ).toBeTruthy();
+  });
 
-    expect(screen.getByRole("heading", { level: 1, name: title })).toBeTruthy();
-    expect(screen.getByText("This page is coming soon.")).toBeTruthy();
+  it("opens the bill form at /bills/new", async () => {
+    await renderAt("/bills/new");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "New Bill" }),
+    ).toBeTruthy();
   });
 
   it("shows who is signed in on the Account page", async () => {
@@ -123,7 +130,7 @@ describe("App navigation", () => {
     fireEvent.click(within(navs().tabs).getByRole("link", { name: "Bills" }));
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "Bills" }),
+      screen.getByRole("heading", { level: 1, name: "Upcoming Bills" }),
     ).toBeTruthy();
     expect(currentLinks(navs().bottom)).toEqual([["/bills", "page"]]);
   });
